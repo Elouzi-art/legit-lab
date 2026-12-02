@@ -1,0 +1,79 @@
+name: Bug report
+description: Report a reproducible problem in Legit-Lab.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before submitting, search existing issues. Do not include API keys, private URLs, confidential files, or malware samples.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem summary
+      description: Describe the problem clearly.
+      placeholder: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: List the steps needed to reproduce the behavior.
+      placeholder: |
+        1. Open ...
+        2. Submit ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead? Include a sanitized error message if available.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Legit-Lab version or commit
+      placeholder: e.g. 1.1 or commit SHA
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - URL analysis
+        - PDF analysis
+        - Machine learning
+        - Threat intelligence integrations
+        - Web interface
+        - Docker / deployment
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include OS, Python/Docker version, and relevant configuration without secrets.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission checks
+      options:
+        - label: I searched existing issues.
+          required: true
+        - label: I removed secrets and personal or confidential information.
+          required: true
+        - label: I did not attach malware samples or suspicious binaries.
+          required: true
