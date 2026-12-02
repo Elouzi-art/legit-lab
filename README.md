@@ -173,6 +173,13 @@ To experiment with alternative datasets, review `data/url_dataset.csv`, `generat
 
 The REST API is a **future enhancement**, not a feature advertised as currently available.
 
+## PE Malware Analysis — In Development
+
+A separate PE malware-analysis module is being developed to complement the existing URL and PDF analysis. The planned models are K-Means, Decision Tree, HMM, and Random Forest. This work is not yet part of the released Docker image.
+
+- [PE/ML integration plan and Docker build checklist](docs/PE_ML_DOCKER_INTEGRATION.md)
+- [Packt Chapter 04 reference material](https://github.com/PacktPublishing/Hands-On-Artificial-Intelligence-for-Cybersecurity/tree/master/Chapter04/)
+
 ## Contributing
 
 Legit-Lab is an open-source project, and contributions are welcome.
