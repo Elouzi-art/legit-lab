@@ -37,12 +37,12 @@
 
 ## 2. Équipe et organisation Scrum
 
-| Membre | Modèle à entraîner | Rôle Scrum (proposition) |
+| Membre | Modèle à entraîner | Responsabilité principale |
 |---|---|---|
-| Contributeur 1 (C1) | Arbre de décision (M1) | Product Owner, tournant à chaque sprint |
-| Contributeur 2 (C2) | Forêt aléatoire (M2) | Scrum Master, tournant à chaque sprint |
-| Contributeur 3 (C3) | K-means (M3) | Développeur |
-| Contributeur 4 (C4) | Modèle de Markov caché, HMM (M4) | Développeur |
+| Haytam | K-means (M3) | Prétraitement, choix de K, silhouette score et interprétation des clusters |
+| Elheyan | Arbre de décision (M1) | Entraînement, contrôle du surapprentissage et évaluation |
+| Salmane | Modèle de Markov caché, HMM (M4) | Séquences d'imports PE, entraînement, évaluation et intégration HMM |
+| Bilal | Forêt aléatoire (M2) | Entraînement, gestion du déséquilibre et évaluation |
 
 Le HMM travaille sur des séquences : il s'appuie sur la séquence des fonctions importées par le fichier, extraite statiquement (D5). Le gradient boosting, ajouté en extension, reste en backlog (M6).
 
