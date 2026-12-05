@@ -2,251 +2,122 @@
 
 ## Status
 
-This document defines the selected distribution workflow for PE model artifacts.
-
 - Source code is versioned in Git.
-- Trained PE model bundles are distributed through GitHub Releases.
-- Docker images contain the exact PE model bundle pinned at build time.
-- No model bundle or production image is published by this change.
-- The current URL model generation and PDF analysis paths remain unchanged.
+- Trained PE model bundles are distributed through versioned GitHub Releases.
+- Docker images will contain the exact PE model bundle pinned at build time.
+- No model bundle or production image has been published.
+- Existing URL model generation and PDF analysis remain in place.
+- The PE application foundation now includes static feature extraction, four adapter classes, a registry, a service, a Flask blueprint and training entry points.
+- The current local manifest honestly marks Decision Tree, Random Forest and K-Means as not trained, and HMM unavailable.
+- The Dockerfile has not yet been changed to package release assets; no reviewed release exists.
 
 ## 1. Release and versioning strategy
 
 Application releases and PE model bundle releases are independent.
 
-Example:
-
-| Component | Version |
+| Component | Example |
 |---|---|
-| Legit-Lab application | \`v1.2.0\` |
-| PE model bundle | \`pe-models-v1.0.0\` |
-| Docker image | \`elouzi09/legit-lab:1.2.0\` |
+| Legit-Lab application | `v1.2.0` |
+| PE model bundle | `pe-models-v1.0.0` |
+| Docker image | `elouzi09/legit-lab:1.2.0` |
 
-A Docker build must never resolve a floating release such as "latest". The exact release tag, asset filename and SHA-256 are pinned in \`docker/pe-models.lock\`.
-
-The lock file intentionally contains \`UNSET\` placeholders until a reviewed model bundle has actually been published. The downloader must fail closed while these placeholders remain.
+A Docker build must never resolve a floating release such as `latest`. The exact release tag, asset filename and SHA-256 are pinned in `docker/pe-models.lock`. The lock intentionally contains `UNSET` placeholders until a reviewed model bundle exists.
 
 ## 2. Release asset format
 
-A GitHub Release uses the tag \`pe-models-vX.Y.Z\` and contains:
+A GitHub Release uses a tag `pe-models-vX.Y.Z` and contains an archive plus a SHA-256 record. The archive root contains `manifest.json` and `models/{decision_tree,random_forest,kmeans,hmm}/`. Each ready model entry references its artifact and checksum. Untrained models have no dummy `model.joblib`.
 
-- \`pe-models-vX.Y.Z.tar.gz\`
-- \`pe-models-vX.Y.Z.tar.gz.sha256\` (human-readable checksum record)
-- \`manifest.json\` (optional convenience copy; the archive manifest is authoritative)
-
-The archive contains one top-level directory:
-
-\`\`\`text
-pe-models-v1.0.0/
-├── manifest.json
-└── models/
-    ├── decision_tree/
-    │   ├── model.joblib
-    │   └── preprocessor.joblib       # optional
-    ├── random_forest/
-    │   ├── model.joblib
-    │   └── preprocessor.joblib       # optional
-    ├── kmeans/
-    │   ├── model.joblib
-    │   └── preprocessor.joblib       # optional
-    └── hmm/
-        └── model.joblib              # only when validated
-\`\`\`
-
-The bundle must contain an entry for all four models. A model that is not validated must be explicitly marked \`unavailable\` or \`not_trained\`; it must not contain a fabricated model artifact. HMM remains unavailable until an appropriate labelled sequence dataset and independent evaluation exist.
+The bundle must contain entries for all four models. HMM remains unavailable until suitable labelled sequential data and independent evaluation exist. The tabular Chapter 04 CSV is not sequence data.
 
 ## 3. Manifest contract
 
-The archive root contains \`manifest.json\`. The initial manifest contract is:
+A ready model entry requires model version, algorithm, output semantics, relative artifact path, SHA-256, dataset provenance, training timestamp, evaluation protocol and measured metrics. Preprocessor artifacts also require checksums. The current local manifest at `app/ml/pe/artifacts/manifest.json` marks all models unavailable/not trained and is used for development only.
 
-\`\`\`json
-{
-  "manifest_version": 1,
-  "bundle_version": "1.0.0",
-  "feature_schema_version": "pe-chapter04-v1",
-  "python_version": "3.12",
-  "created_at": "2026-12-05T00:00:00Z",
-  "models": {
-    "decision_tree": {
-      "status": "ready",
-      "model_version": "1.0.0",
-      "algorithm": "DecisionTreeClassifier",
-      "output_semantics": "supervised_binary_classification",
-      "artifact": "models/decision_tree/model.joblib",
-      "sha256": "<64-hex-character-digest>",
-      "training": {
-        "dataset": "MalwareArtifacts.csv",
-        "dataset_provenance": "Packt Chapter 04; redistribution review recorded separately",
-        "trained_at": "2026-12-05T00:00:00Z"
-      },
-      "evaluation": {
-        "protocol": "deduplicated stratified holdout; fixed random seed",
-        "metrics": {
-          "precision_macro": 0.0,
-          "recall_macro": 0.0,
-          "f1_macro": 0.0,
-          "accuracy": 0.0
-        }
-      }
-    },
-    "random_forest": {
-      "status": "not_trained",
-      "reason": "Contribution not yet validated"
-    },
-    "kmeans": {
-      "status": "not_trained",
-      "reason": "Contribution not yet validated"
-    },
-    "hmm": {
-      "status": "unavailable",
-      "reason": "No validated labelled sequential dataset"
-    }
-  }
-}
-\`\`\`
-
-The numeric metrics above are placeholders for the specification only, not measured results. Never publish them as actual evaluation results.
-
-For each model marked \`ready\`, the manifest must include:
-
-- Model version and algorithm.
-- Output semantics (classification, clustering/anomaly signal, or sequence likelihood).
-- Relative artifact path and SHA-256.
-- Dataset name and provenance.
-- Training timestamp.
-- Evaluation protocol and model-appropriate metrics.
-- Preprocessor path and SHA-256 when a separate preprocessor is required.
-
-The manifest must use \`pe-chapter04-v1\` for the current eight-feature tabular schema. A sequential HMM input contract must be documented separately; do not pretend that the tabular feature vector is a sequence.
+Never publish placeholder metrics as measured results. The archive manifest is authoritative.
 
 ## 4. Artifact trust and loading policy
 
-Serialized \`joblib\` files can execute code during deserialization. Therefore:
+Serialized `joblib` files can execute code during deserialization. Therefore:
 
 1. Only publish artifacts produced by reviewed project workflows and trusted contributors.
-2. Verify the release asset SHA-256 against the independently reviewed value in \`docker/pe-models.lock\`.
-3. Validate the manifest schema, feature schema version, paths and per-file SHA-256 values before loading any serialized artifact.
-4. Reject absolute paths, path traversal, symlinks and special files in release archives.
-5. Do not accept artifacts uploaded by users or downloaded from arbitrary URLs.
+2. Verify the release asset SHA-256 against the independently reviewed value in `docker/pe-models.lock`.
+3. Validate manifest schema, feature schema version, paths and per-file SHA-256 values before deserialization.
+4. Reject absolute paths, traversal, symlinks and special files in release archives.
+5. Never accept artifacts uploaded by users or downloaded from arbitrary URLs.
 6. Pin compatible Python and dependency versions.
-7. Treat the checksum as an integrity control, not proof of publisher identity. Protect release permissions and tags; add artifact attestations/signatures as a later hardening step.
+7. Treat checksums as integrity controls, not proof of publisher identity.
 
-The current \`artifact_loader.py\` verifies metadata and hashes only. It deliberately does not call \`joblib.load\`. The model registry will deserialize artifacts only after this validation and only from the trusted bundle directory.
+`artifact_loader.py` verifies metadata and hashes only; it never calls `joblib.load`. The registry deserializes only after validation, from the trusted pinned bundle directory. The registry also checks that manifest output semantics match the adapter contract and isolates individual adapter load failures.
 
-## 5. Local and CI download workflow
+## 5. Local and CI workflow
 
-1. Read \`docker/pe-models.lock\`.
-2. Refuse unset values.
-3. Download the exact asset from the exact GitHub Release tag.
-4. Enforce download and unpacked-size limits.
-5. Verify the archive SHA-256 before extraction.
-6. Reject unsafe archive entries and extract into a temporary directory.
-7. Validate \`manifest.json\` and every ready model artifact checksum.
-8. Copy the validated bundle to \`docker/pe-artifacts/\`.
-9. Build the Docker image from that staged directory.
+After an approved release exists and `docker/pe-models.lock` is updated:
 
-Run locally after a release has been approved and the lock file updated:
-
-\`\`\`bash
+```bash
 python scripts/fetch_pe_models.py
 python -m app.ml.pe.artifact_loader --bundle-dir docker/pe-artifacts
-\`\`\`
+```
 
-The downloader refuses to overwrite an existing staging directory. Remove it deliberately before fetching another version.
+The downloader refuses unset lock values and refuses to overwrite an existing staging directory.
 
-## 6. Docker build integration
+## 6. Application and Docker integration
 
-The current application Dockerfile is not changed by the artifact-contract foundation. The existing URL model generation in the Docker build and entrypoint must remain intact.
+The PE endpoint is `POST /analyze/pe`, exposed through a dedicated Flask blueprint. It accepts only `.exe` and `.dll`, enforces the configured request limit, checks the DOS signature, parses PE headers statically and deletes temporary uploads in a `finally` block. It never executes uploaded binaries.
 
-Once a real PE release exists, a separate reviewed change will:
+The existing Dockerfile still builds the URL model at image-build time. Do not change that behavior as part of PE work. Once a real PE release exists, a separate reviewed change must stage the pinned bundle, copy it into the runtime image and validate it before model loading. Training data, malware samples, notebooks, caches and secrets must remain outside the image.
 
-- Stage the pinned bundle before \`docker build\`.
-- Copy \`docker/pe-artifacts/\` into the runtime image.
-- Validate the bundle during build or startup before model loading.
-- Keep training datasets, notebooks, malware samples and training caches out of the image.
-- Keep secrets out of Docker build arguments and image layers.
-- Preserve the existing Flask URL/PDF behavior and URL model generation.
+The new `docker-compose.yml` is a local development configuration with a read-only root filesystem, bounded tmpfs mounts and `no-new-privileges`. Validate compatibility with the existing entrypoint before using it for deployment.
 
-The staged \`docker/pe-artifacts/\` directory is intentionally Git-ignored but must remain inside the Docker build context. Do not add it to \`.dockerignore\`.
+## 7. Training responsibilities and model semantics
 
-A development build may omit the PE bundle while PE models are unavailable. A production image that advertises PE inference must contain a validated bundle and must fail its release gate if the bundle is missing or invalid.
+- Decision Tree: supervised classification; control overfitting.
+- Random Forest: supervised classification; report feature importance and complexity.
+- K-Means: unsupervised clustering; cluster IDs and distances are not malware probabilities.
+- HMM: sequence model; training is deliberately blocked until a suitable ordered sequence corpus and explicit sequence schema are reviewed.
 
-## 7. GitHub Actions responsibilities
+Training scripts run offline. No training occurs during Flask startup or a user request. Supervised evaluation reports held-out metrics; K-Means uses clustering metrics. Review data duplicates, leakage, missing values, class imbalance and provenance before training.
 
-Recommended separation:
-
-| Workflow | Trigger | Permission |
-|---|---|---|
-| PE artifact contract tests | Pull request / push | \`contents: read\` |
-| Publish PE model bundle | Manual, after review | Minimal release-write permission |
-| Build and publish application image | Approved application release | Read release asset; Docker Hub credentials only in protected secrets |
-
-The current \`.github/workflows/pe-artifact-contract.yml\` only runs unit tests and syntax validation. It does not publish a release, download models, build Docker, or push an image.
-
-A future publication workflow must use protected environments/approvals and immutable version tags. Updating Docker Hub \`latest\` requires explicit release approval.
-
-## 8. Contributor hand-off contract
-
-Each model contributor supplies:
-
-- Training and evaluation scripts.
-- Tests and documentation.
-- Serialized model and any required preprocessor.
-- Model-specific manifest entry.
-- SHA-256 digest.
-- Dataset provenance and license/redistribution review.
-- Evaluation protocol and appropriate held-out metrics.
-- Dependency versions and model limitations.
-
-The integration reviewer verifies the adapter contract and artifact format before including a model in a bundle. Do not require all models to be ready in order to represent their current state honestly; unavailable entries must remain explicit.
-
-## 9. Validation gates
+## 8. Validation gates
 
 Before publishing a PE model release:
-
-- [ ] All included model contributions reviewed and tested.
+- [ ] Contributions reviewed and tested.
 - [ ] Dataset provenance and redistribution terms reviewed.
-- [ ] Train/test leakage and duplicates addressed.
-- [ ] Model-specific metrics generated on held-out data.
-- [ ] Feature schema and preprocessing compatibility verified.
-- [ ] HMM sequence data suitability demonstrated before marking HMM ready.
-- [ ] Manifest validated.
-- [ ] Every artifact and preprocessor checksum verified.
-- [ ] Archive path traversal, symlink and size protections tested.
-- [ ] Release tag and asset names are immutable and versioned.
-- [ ] Release publication explicitly approved.
+- [ ] Duplicates/leakage addressed and split reproducible.
+- [ ] Model-specific held-out metrics generated.
+- [ ] Feature/preprocessing schema compatibility verified.
+- [ ] HMM sequence data suitability demonstrated.
+- [ ] Manifest and artifact checksums validated.
+- [ ] Archive traversal, symlink and size protections tested.
+- [ ] Immutable release tag and asset names approved.
 
 Before publishing a Docker image:
-
-- [ ] Exact model release pinned in the lock file.
-- [ ] Asset checksum verified before extraction.
-- [ ] Bundle validation passes.
+- [ ] Exact model release pinned and checksum verified.
 - [ ] Existing URL model generation preserved.
-- [ ] URL and PDF regression tests pass.
-- [ ] PE parser, upload and model tests pass.
+- [ ] URL/PDF regression tests and PE upload/model tests pass.
 - [ ] Docker startup and health check pass.
-- [ ] No datasets, malware samples, caches or secrets in image.
-- [ ] Image vulnerability scan reviewed.
-- [ ] Versioned image publication approved before updating \`latest\`.
+- [ ] No datasets, malware, caches or secrets in image.
+- [ ] Vulnerability scan reviewed.
+- [ ] Versioned image publication approved before updating `latest`.
 
-## 10. Current implementation status
+## 9. Current implementation status
 
-Implemented on \`feature/pe-artifact-release\`:
+Implemented on `feature/pe-analysis-application`:
+- Versioned feature schema and shared model contract.
+- Static PE feature and import extraction using `pefile`.
+- Decision Tree, Random Forest, K-Means and HMM adapter classes.
+- Central registry with manifest/checksum validation and output-semantics checks.
+- PE analysis service and Flask `/analyze/pe` endpoint.
+- Training/preparation/evaluation entry points.
+- Local manifest with truthful not-trained/unavailable states.
+- GitHub Release downloader and artifact contract CI.
+- Initial PE tests and local Docker Compose configuration.
 
-- Manifest structure validation.
-- Artifact path and SHA-256 validation.
-- Explicit states for ready, not-trained and unavailable models.
-- Pinned release lock file (intentionally unset).
-- Safe GitHub Release archive downloader.
-- Unit tests for manifest and checksum validation.
-- CI workflow for the artifact contract.
+Not implemented/validated yet:
+- Real trained Decision Tree, Random Forest or K-Means artifacts.
+- HMM sequence dataset, implementation and evaluation.
+- HTML/PDF PE report and VirusTotal SHA-256 integration.
+- URL/PDF regression and Flask upload integration test coverage.
+- Dockerfile integration of the release bundle, Docker build and image scan.
+- GitHub Release or Docker Hub publication.
 
-Not implemented yet:
-
-- Real trained model artifacts or a published GitHub Release.
-- Model-specific adapters and central model registry.
-- Dockerfile integration of the downloaded bundle.
-- Automated model-bundle publication.
-- Docker Hub publication workflow.
-
-These are intentionally separate follow-up steps, because no validated model bundle currently exists.
+No model prediction should be represented as available until its artifact is reviewed, loaded and independently evaluated.
