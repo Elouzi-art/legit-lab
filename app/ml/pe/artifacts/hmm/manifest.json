@@ -1,0 +1,8 @@
+{
+  "manifest_version": 1,
+  "model_name": "hmm",
+  "status": "unavailable",
+  "feature_schema_version": "pe-chapter04-v1",
+  "artifact": null,
+  "reason": "A suitable ordered sequence dataset and validated HMM are not available."
+}
