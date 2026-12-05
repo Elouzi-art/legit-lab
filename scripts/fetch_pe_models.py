@@ -45,6 +45,8 @@ def read_lock() -> dict:
         raise DownloadError("output_dir must be exactly docker/pe-artifacts")
     if "/" in data["asset_name"] or "\\" in data["asset_name"]:
         raise DownloadError("asset_name must be a filename, not a path")
+    if not data["release_tag"].startswith("pe-models-v"):
+        raise DownloadError("release_tag must use the pe-models-vX.Y.Z convention")
     return data
 
 
@@ -52,14 +54,14 @@ def download(url: str, destination: Path) -> None:
     request = urllib.request.Request(
         url, headers={"User-Agent": "Legit-Lab-PE-Artifact-Builder"}
     )
-    digest_size = 0
+    downloaded = 0
     with urllib.request.urlopen(request, timeout=60) as response, destination.open("wb") as out:
         while True:
             chunk = response.read(1024 * 1024)
             if not chunk:
                 break
-            digest_size += len(chunk)
-            if digest_size > MAX_DOWNLOAD_BYTES:
+            downloaded += len(chunk)
+            if downloaded > MAX_DOWNLOAD_BYTES:
                 raise DownloadError("Release asset exceeds the 512 MiB download limit")
             out.write(chunk)
 
@@ -71,7 +73,9 @@ def verify_sha256(path: Path, expected: str) -> None:
             digest.update(chunk)
     actual = digest.hexdigest()
     if actual.lower() != expected.lower():
-        raise DownloadError(f"Release asset SHA-256 mismatch: expected {expected}, got {actual}")
+        raise DownloadError(
+            f"Release asset SHA-256 mismatch: expected {expected}, got {actual}"
+        )
 
 
 def safe_extract(archive_path: Path, destination: Path) -> Path:
@@ -89,8 +93,8 @@ def safe_extract(archive_path: Path, destination: Path) -> Path:
                 name = PurePosixPath(member.name)
                 if name.is_absolute() or any(part in ("", ".", "..") for part in name.parts):
                     raise DownloadError(f"Unsafe archive path: {member.name}")
-                if len(name.parts) < 2:
-                    raise DownloadError("Archive entries must be inside one top-level directory")
+                if len(name.parts) == 1 and not member.isdir():
+                    raise DownloadError("Archive files must be inside one top-level directory")
                 top_levels.add(name.parts[0])
                 if not (member.isdir() or member.isfile()):
                     raise DownloadError(f"Links and special files are forbidden: {member.name}")
@@ -118,7 +122,7 @@ def safe_extract(archive_path: Path, destination: Path) -> Path:
 
             bundle_root = destination / root_name
             if not (bundle_root / "manifest.json").is_file():
-                raise DownloadError("Archive does not contain a manifest.json at its bundle root")
+                raise DownloadError("Archive does not contain manifest.json at its bundle root")
             return bundle_root
     except (tarfile.TarError, OSError) as exc:
         raise DownloadError(f"Cannot safely extract model archive: {exc}") from exc
