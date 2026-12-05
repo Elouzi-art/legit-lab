@@ -29,6 +29,10 @@ def _is_safe_relative_path(value: Any) -> bool:
     )
 
 
+def _non_empty_string(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
 def _validate_artifact_entry(model_name: str, entry: Any, errors: list[str]) -> None:
     if not isinstance(entry, dict):
         errors.append(f"models.{model_name} must be an object")
@@ -36,27 +40,43 @@ def _validate_artifact_entry(model_name: str, entry: Any, errors: list[str]) -> 
 
     status = entry.get("status")
     if status not in VALID_STATUSES:
-        errors.append(
-            f"models.{model_name}.status must be one of {VALID_STATUSES}"
-        )
+        errors.append(f"models.{model_name}.status must be one of {VALID_STATUSES}")
         return
 
-    if status == "ready":
-        artifact = entry.get("artifact")
-        checksum = entry.get("sha256")
-        if not _is_safe_relative_path(artifact):
-            errors.append(f"models.{model_name}.artifact must be a safe relative path")
-        if not isinstance(checksum, str) or not _SHA256_RE.fullmatch(checksum):
-            errors.append(f"models.{model_name}.sha256 must be a 64-character SHA-256")
-        training = entry.get("training")
-        if not isinstance(training, dict):
-            errors.append(f"models.{model_name}.training must contain provenance metadata")
-        else:
-            for field in ("dataset", "dataset_provenance", "trained_at"):
-                if not isinstance(training.get(field), str) or not training[field].strip():
-                    errors.append(
-                        f"models.{model_name}.training.{field} must be a non-empty string"
-                    )
+    if status != "ready":
+        if not _non_empty_string(entry.get("reason")):
+            errors.append(f"models.{model_name}.reason must explain its unavailable status")
+        return
+
+    for field in ("model_version", "algorithm", "output_semantics"):
+        if not _non_empty_string(entry.get(field)):
+            errors.append(f"models.{model_name}.{field} must be a non-empty string")
+
+    artifact = entry.get("artifact")
+    checksum = entry.get("sha256")
+    if not _is_safe_relative_path(artifact):
+        errors.append(f"models.{model_name}.artifact must be a safe relative path")
+    if not isinstance(checksum, str) or not _SHA256_RE.fullmatch(checksum):
+        errors.append(f"models.{model_name}.sha256 must be a 64-character SHA-256")
+
+    training = entry.get("training")
+    if not isinstance(training, dict):
+        errors.append(f"models.{model_name}.training must contain provenance metadata")
+    else:
+        for field in ("dataset", "dataset_provenance", "trained_at"):
+            if not _non_empty_string(training.get(field)):
+                errors.append(
+                    f"models.{model_name}.training.{field} must be a non-empty string"
+                )
+
+    evaluation = entry.get("evaluation")
+    if not isinstance(evaluation, dict):
+        errors.append(f"models.{model_name}.evaluation must be an object")
+    else:
+        if not _non_empty_string(evaluation.get("protocol")):
+            errors.append(f"models.{model_name}.evaluation.protocol is required")
+        if not isinstance(evaluation.get("metrics"), dict):
+            errors.append(f"models.{model_name}.evaluation.metrics must be an object")
 
     preprocessor = entry.get("preprocessor")
     if preprocessor is not None:
@@ -80,9 +100,16 @@ def validate_manifest_data(data: Any) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ManifestValidationError("Manifest root must be a JSON object")
 
+    if data.get("manifest_version") != 1:
+        errors.append("manifest_version must equal 1")
+
     for field in ("bundle_version", "python_version"):
-        if not isinstance(data.get(field), str) or not data[field].strip():
+        if not _non_empty_string(data.get(field)):
             errors.append(f"{field} must be a non-empty string")
+
+    python_version = data.get("python_version")
+    if _non_empty_string(python_version) and python_version.split(".")[:2] != ["3", "12"]:
+        errors.append("python_version must target Python 3.12")
 
     if data.get("feature_schema_version") != FEATURE_SCHEMA_VERSION:
         errors.append(
@@ -94,6 +121,9 @@ def validate_manifest_data(data: Any) -> dict[str, Any]:
     if not isinstance(models, dict):
         errors.append("models must be an object")
     else:
+        unexpected = sorted(set(models) - set(EXPECTED_MODELS))
+        if unexpected:
+            errors.append(f"unexpected model entries: {', '.join(unexpected)}")
         for model_name in EXPECTED_MODELS:
             if model_name not in models:
                 errors.append(f"models.{model_name} is missing")
