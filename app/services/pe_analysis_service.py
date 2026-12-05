@@ -5,12 +5,19 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
-try:  # Container layout: app/ contents are copied to /app.
-    from ml.pe.feature_extractor import extract_pe_features, extract_import_sequence, PEExtractionError
-    from ml.pe.model_registry import PEModelRegistry
-except ModuleNotFoundError:  # Source-tree / pytest layout.
-    from app.ml.pe.feature_extractor import extract_pe_features, extract_import_sequence, PEExtractionError
+if __package__ and __package__.startswith("app."):
+    from app.ml.pe.feature_extractor import (
+        extract_pe_features, extract_import_sequence, PEExtractionError,
+    )
     from app.ml.pe.model_registry import PEModelRegistry
+else:
+    from ml.pe.feature_extractor import (
+        extract_pe_features, extract_import_sequence, PEExtractionError,
+    )
+    from ml.pe.model_registry import PEModelRegistry
+
+
+MODEL_NAMES = ("decision_tree", "random_forest", "kmeans", "hmm")
 
 
 def sha256_file(path: str | Path) -> str:
@@ -23,8 +30,31 @@ def sha256_file(path: str | Path) -> str:
 
 class PEAnalysisService:
     def __init__(self, bundle_dir: str | Path):
-        self.registry = PEModelRegistry(bundle_dir)
+        self.bundle_dir = Path(bundle_dir)
+        self.registry = PEModelRegistry(self.bundle_dir)
         self.registry_loaded = False
+
+    def _load_registry_once(self) -> None:
+        if self.registry_loaded:
+            return
+
+        manifest_path = self.bundle_dir / "manifest.json"
+        if not manifest_path.is_file():
+            self.registry.status = {
+                name: {"status": "unavailable", "reason": "No model bundle is installed"}
+                for name in MODEL_NAMES
+            }
+        else:
+            try:
+                self.registry.load()
+            except Exception:
+                # A present but invalid bundle is an error, not an ordinary
+                # not-trained state. Never silently downgrade integrity failures.
+                self.registry.status = {
+                    name: {"status": "error", "reason": "Model bundle validation failed"}
+                    for name in MODEL_NAMES
+                }
+        self.registry_loaded = True
 
     def analyze(self, file_path: str | Path) -> dict[str, Any]:
         path = Path(file_path)
@@ -32,16 +62,11 @@ class PEAnalysisService:
         try:
             imports = extract_import_sequence(path)
         except PEExtractionError:
+            # Feature extraction can still be useful if only the import
+            # directory is malformed. HMM remains unavailable without a sequence.
             imports = []
-        if not self.registry_loaded:
-            try:
-                self.registry.load()
-            except Exception:
-                self.registry.status = {
-                    name: {"status": "unavailable", "reason": "No validated model bundle"}
-                    for name in ("decision_tree", "random_forest", "kmeans", "hmm")
-                }
-            self.registry_loaded = True
+
+        self._load_registry_once()
         results = self.registry.predict_all(features, imports)
         return {
             "filename": path.name,
@@ -51,9 +76,14 @@ class PEAnalysisService:
             "features": features,
             "import_count": len(imports),
             "models": {
-                name: {"status": result.status, "prediction": result.prediction,
-                       "score": result.score, "score_kind": result.score_kind,
-                       "details": dict(result.details), "error": result.error}
+                name: {
+                    "status": result.status,
+                    "prediction": result.prediction,
+                    "score": result.score,
+                    "score_kind": result.score_kind,
+                    "details": dict(result.details),
+                    "error": result.error,
+                }
                 for name, result in results.items()
             },
             "verdict": "unknown",
