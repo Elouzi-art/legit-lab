@@ -1,0 +1,41 @@
+name: PE artifact contract
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - "app/ml/pe/**"
+      - "tests/pe/**"
+      - "scripts/fetch_pe_models.py"
+      - "docker/pe-models.lock"
+      - ".github/workflows/pe-artifact-contract.yml"
+  push:
+    branches: [develop, "feature/**"]
+    paths:
+      - "app/ml/pe/**"
+      - "tests/pe/**"
+      - "scripts/fetch_pe_models.py"
+      - "docker/pe-models.lock"
+      - ".github/workflows/pe-artifact-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  artifact-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run PE artifact contract tests
+        run: python -m unittest discover -s tests/pe -v
+
+      - name: Check downloader syntax
+        run: python -m py_compile scripts/fetch_pe_models.py
