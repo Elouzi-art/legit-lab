@@ -1,4 +1,4 @@
-# Secrets — ne jamais committer de vraies clés API
+# Secrets — never commit real API keys
 keys.txt
 .env
 .env.*
@@ -11,15 +11,18 @@ __pycache__/
 .venv/
 venv/
 
-# Données générées (regénérées au build Docker)
+# Generated URL model data
 app/data/*.csv
 app/data/*.joblib
 
-# Fichiers uploadés temporairement (supprimés après analyse, mais au cas où)
+# Downloaded PE model bundle staging area (not source-controlled)
+docker/pe-artifacts/
+
+# Temporary uploads
 app/uploads/*
 !app/uploads/.gitkeep
 
-# OS / éditeurs
+# OS / editors
 .DS_Store
 Thumbs.db
 .vscode/
