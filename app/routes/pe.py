@@ -7,13 +7,14 @@ from pathlib import Path
 
 from flask import Blueprint, current_app, jsonify, request
 from werkzeug.exceptions import RequestEntityTooLarge
+from werkzeug.utils import secure_filename
 
-try:  # Container layout.
-    from services.pe_analysis_service import PEAnalysisService
-    from ml.pe.feature_extractor import PEExtractionError
-except ModuleNotFoundError:  # Source-tree / pytest layout.
+if __package__ and __package__.startswith("app."):
     from app.services.pe_analysis_service import PEAnalysisService
     from app.ml.pe.feature_extractor import PEExtractionError
+else:
+    from services.pe_analysis_service import PEAnalysisService
+    from ml.pe.feature_extractor import PEExtractionError
 
 pe_bp = Blueprint("pe", __name__)
 _ALLOWED_EXTENSIONS = {".exe", ".dll"}
@@ -28,12 +29,19 @@ def _get_service():
     return _service
 
 
+@pe_bp.errorhandler(RequestEntityTooLarge)
+def handle_pe_upload_too_large(_error):
+    return jsonify({"error": "Upload exceeds configured size limit"}), 413
+
+
 @pe_bp.post("/analyze/pe")
 def analyze_pe():
     upload = request.files.get("pe_file")
     if upload is None or not upload.filename:
         return jsonify({"error": "Missing pe_file upload"}), 400
-    suffix = Path(upload.filename).suffix.lower()
+
+    original_name = secure_filename(upload.filename) or "uploaded-binary"
+    suffix = Path(original_name).suffix.lower()
     if suffix not in _ALLOWED_EXTENSIONS:
         return jsonify({"error": "Only .exe and .dll files are accepted"}), 415
 
@@ -51,14 +59,19 @@ def analyze_pe():
                 if total > limit:
                     return jsonify({"error": "Upload exceeds configured size limit"}), 413
                 tmp.write(chunk)
+
         with open(temp_path, "rb") as stream:
             if stream.read(2) != b"MZ":
                 return jsonify({"error": "Invalid DOS signature"}), 400
-        return jsonify(_get_service().analyze(temp_path)), 200
+
+        analysis = _get_service().analyze(temp_path)
+        # Do not expose the server-side temporary filename in the report.
+        analysis["filename"] = original_name
+        return jsonify(analysis), 200
     except PEExtractionError as exc:
         return jsonify({"error": str(exc)}), 400
     except RequestEntityTooLarge:
-        return jsonify({"error": "Upload too large"}), 413
+        return jsonify({"error": "Upload exceeds configured size limit"}), 413
     except Exception:
         current_app.logger.exception("PE analysis failed")
         return jsonify({"error": "PE analysis failed safely"}), 500
