@@ -5,7 +5,6 @@ The uploaded file is parsed as data only. It is never executed or loaded as code
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 from .feature_schema import FEATURE_COLUMNS
 
@@ -22,6 +21,7 @@ def extract_pe_features(file_path: str | Path) -> dict[str, int]:
     except ImportError as exc:
         raise PEExtractionError("PE parser dependency 'pefile' is unavailable") from exc
 
+    pe = None
     try:
         pe = pefile.PE(str(path), fast_load=False)
         if not getattr(pe, "DOS_HEADER", None) or not getattr(pe, "NT_HEADERS", None):
@@ -49,7 +49,7 @@ def extract_pe_features(file_path: str | Path) -> dict[str, int]:
     except Exception as exc:
         raise PEExtractionError(f"Malformed or unsupported PE file: {type(exc).__name__}") from exc
     finally:
-        if "pe" in locals():
+        if pe is not None:
             pe.close()
 
 
@@ -57,6 +57,11 @@ def extract_import_sequence(file_path: str | Path) -> list[str]:
     """Return ordered imported symbol observations for future sequence models."""
     try:
         import pefile
+    except ImportError as exc:
+        raise PEExtractionError("PE parser dependency 'pefile' is unavailable") from exc
+
+    pe = None
+    try:
         pe = pefile.PE(str(file_path), fast_load=False)
         pe.parse_data_directories(
             directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]]
@@ -65,9 +70,17 @@ def extract_import_sequence(file_path: str | Path) -> list[str]:
         for entry in getattr(pe, "DIRECTORY_ENTRY_IMPORT", []):
             dll = entry.dll.decode("ascii", errors="replace").lower()
             for imported in entry.imports:
-                symbol = imported.name.decode("ascii", errors="replace") if imported.name else f"ordinal_{imported.ordinal}"
+                symbol = (
+                    imported.name.decode("ascii", errors="replace")
+                    if imported.name
+                    else f"ordinal_{imported.ordinal}"
+                )
                 sequence.append(f"{dll}!{symbol}")
-        pe.close()
         return sequence
     except Exception as exc:
-        raise PEExtractionError(f"Could not extract PE import sequence: {type(exc).__name__}") from exc
+        raise PEExtractionError(
+            f"Could not extract PE import sequence: {type(exc).__name__}"
+        ) from exc
+    finally:
+        if pe is not None:
+            pe.close()
