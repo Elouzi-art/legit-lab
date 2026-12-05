@@ -5,8 +5,12 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
-from ml.pe.feature_extractor import extract_pe_features, extract_import_sequence, PEExtractionError
-from ml.pe.model_registry import PEModelRegistry
+try:  # Container layout: app/ contents are copied to /app.
+    from ml.pe.feature_extractor import extract_pe_features, extract_import_sequence, PEExtractionError
+    from ml.pe.model_registry import PEModelRegistry
+except ModuleNotFoundError:  # Source-tree / pytest layout.
+    from app.ml.pe.feature_extractor import extract_pe_features, extract_import_sequence, PEExtractionError
+    from app.ml.pe.model_registry import PEModelRegistry
 
 
 def sha256_file(path: str | Path) -> str:
@@ -33,8 +37,10 @@ class PEAnalysisService:
             try:
                 self.registry.load()
             except Exception:
-                # Analysis remains useful when no model release is staged.
-                self.registry.status = {name: {"status": "unavailable", "reason": "No validated model bundle"} for name in ("decision_tree", "random_forest", "kmeans", "hmm")}
+                self.registry.status = {
+                    name: {"status": "unavailable", "reason": "No validated model bundle"}
+                    for name in ("decision_tree", "random_forest", "kmeans", "hmm")
+                }
             self.registry_loaded = True
         results = self.registry.predict_all(features, imports)
         return {
