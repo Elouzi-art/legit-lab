@@ -74,8 +74,10 @@ Do not force a majority vote across incompatible outputs. In particular, keep HM
 
 - Training datasets, notebooks, malware samples and training caches stay outside the production image.
 - Only reviewed, versioned model artifacts, preprocessors and manifests may be packaged into the runtime image.
-- A manifest must include model name/version, artifact checksum, feature schema version, training dataset provenance, dependency versions, label mapping, training timestamp and evaluation metrics.
-- Validate artifact checksums and compatibility before loading.
+- PE model bundles are distributed through versioned GitHub Releases; the exact release tag, asset name and SHA-256 are pinned in `docker/pe-models.lock`.
+- The release manifest records model name/version, algorithm/output semantics, artifact checksum, feature schema version, training dataset provenance, dependency versions, label mapping, training timestamp and evaluation metrics.
+- Validate the release archive and every ready artifact checksum before deserializing any model. The validator must not call `joblib.load`.
+- See [PE ML Artifact Distribution and Docker Integration](PE_ML_DOCKER_INTEGRATION.md) for the release and build workflow.
 - Never train during Flask startup, upload handling or inference.
 - Keep URL model generation unchanged until it is separately reviewed and migrated.
 
