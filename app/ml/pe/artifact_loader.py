@@ -19,7 +19,14 @@ class ArtifactValidationError(ValueError):
 
 
 def _resolve_artifact(root: Path, relative_path: str) -> Path:
-    candidate = (root / relative_path).resolve(strict=True)
+    unresolved = root / relative_path
+    current = root
+    for part in Path(relative_path).parts:
+        current = current / part
+        if current.is_symlink():
+            raise ArtifactValidationError(f"Symlinks are forbidden in bundles: {relative_path}")
+
+    candidate = unresolved.resolve(strict=True)
     try:
         candidate.relative_to(root.resolve(strict=True))
     except ValueError as exc:
