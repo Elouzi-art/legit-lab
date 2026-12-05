@@ -8,12 +8,17 @@ from pathlib import Path
 from flask import Blueprint, current_app, jsonify, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
-from services.pe_analysis_service import PEAnalysisService
-from ml.pe.feature_extractor import PEExtractionError
+try:  # Container layout.
+    from services.pe_analysis_service import PEAnalysisService
+    from ml.pe.feature_extractor import PEExtractionError
+except ModuleNotFoundError:  # Source-tree / pytest layout.
+    from app.services.pe_analysis_service import PEAnalysisService
+    from app.ml.pe.feature_extractor import PEExtractionError
 
 pe_bp = Blueprint("pe", __name__)
 _ALLOWED_EXTENSIONS = {".exe", ".dll"}
 _service = None
+
 
 def _get_service():
     global _service
@@ -21,6 +26,7 @@ def _get_service():
         bundle = Path(current_app.root_path) / "ml" / "pe" / "artifacts"
         _service = PEAnalysisService(bundle)
     return _service
+
 
 @pe_bp.post("/analyze/pe")
 def analyze_pe():
