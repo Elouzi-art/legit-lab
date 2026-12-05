@@ -49,7 +49,7 @@ def read_lock() -> dict:
         raise DownloadError("output_dir must be exactly docker/pe-artifacts")
     if not re.fullmatch(r"[A-Za-z0-9._-]+", data["asset_name"]):
         raise DownloadError("asset_name must be a simple filename")
-    if not re.fullmatch(r"pe-models-v\\d+\\.\\d+\\.\\d+", data["release_tag"]):
+    if not re.fullmatch(r"pe-models-v\d+\.\d+\.\d+", data["release_tag"]):
         raise DownloadError("release_tag must use the pe-models-vX.Y.Z convention")
     return data
 
