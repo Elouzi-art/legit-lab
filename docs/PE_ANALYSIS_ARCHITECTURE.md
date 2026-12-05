@@ -4,7 +4,7 @@
 
 This document defines the integration contract and implementation sequence for the Windows PE module. It does not claim that any PE model is trained or available.
 
-Target branch: `feature/pe-analysis-foundation` (based on `develop`).
+Target branch: `feature/pe-analysis-application` (stacked on `feature/pe-artifact-release`).
 
 ## Scope
 
@@ -109,9 +109,11 @@ The PDF generator must be independent of the existing HTML report and must not a
 
 ## Integration points
 
-- New analysis logic: `app/pe_analysis.py` or a focused package under `app/ml/pe/`.
+- Static extraction and model adapters: `app/ml/pe/`.
 - Shared contracts and schema: `app/ml/pe/`.
-- New Flask endpoint: `POST /analyze/pe`.
+- Orchestration: `app/services/pe_analysis_service.py`.
+- Flask endpoint: `app/routes/pe.py`, registered as a blueprint by `app/app.py` at `POST /analyze/pe`.
+- Existing URL/PDF route handlers remain in `app/app.py` for now to avoid a risky routing refactor; moving them into separate blueprints is a later, regression-tested cleanup.
 - New upload tab/form: `app/templates/index.html`.
 - PE report section: `app/templates/report.html` or a dedicated PE template.
 - Translations: `app/i18n.py`.
