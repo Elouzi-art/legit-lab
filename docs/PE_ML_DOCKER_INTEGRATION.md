@@ -101,6 +101,9 @@ Before publishing a Docker image:
 
 ## 9. Current implementation status
 
+Latest verified GitHub Actions run: [PE artifact contract #35](https://github.com/Elouzi-art/legit-lab/actions/runs/47496854981) — **30 tests passed** on commit `39c9de3`. This run includes a generated minimal PE32 fixture that exercises the actual parser, extraction service, Flask upload endpoint and the no-trained-model response. It does not execute the uploaded PE.
+
+
 Implemented on `feature/pe-analysis-application`:
 - Versioned feature schema and shared model contract.
 - Static PE feature and import extraction using `pefile`.
