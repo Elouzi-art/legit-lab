@@ -1,6 +1,7 @@
 """Trusted-artifact adapter primitives."""
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -31,17 +32,39 @@ class SklearnAdapter:
         missing = [name for name in FEATURE_COLUMNS if name not in features]
         if missing:
             raise ValueError("Missing PE features: " + ", ".join(missing))
-        return [[float(features[name]) for name in FEATURE_COLUMNS]]
+        vector = [float(features[name]) for name in FEATURE_COLUMNS]
+        if not all(math.isfinite(value) for value in vector):
+            raise ValueError("PE feature vector contains a non-finite value")
+        return [vector]
 
-    def predict(self, features: Mapping[str, Any], import_sequence: Sequence[str] | None = None) -> ModelResult:
+    @staticmethod
+    def _python_scalar(value: Any) -> Any:
+        """Convert NumPy scalar outputs into JSON-compatible Python values."""
+        if hasattr(value, "item"):
+            value = value.item()
+        if isinstance(value, (str, int, float, bool)) or value is None:
+            return value
+        raise TypeError(f"Unsupported model prediction type: {type(value).__name__}")
+
+    def predict(
+        self,
+        features: Mapping[str, Any],
+        import_sequence: Sequence[str] | None = None,
+    ) -> ModelResult:
         if self.model is None:
-            return ModelResult(model_name=self.name, status="unavailable", error="Model is not loaded")
+            return ModelResult(
+                model_name=self.name, status="unavailable", error="Model is not loaded"
+            )
         try:
             vector = self._vector(features)
-            prediction = self.model.predict(vector)[0]
+            prediction = self._python_scalar(self.model.predict(vector)[0])
             return ModelResult(
-                model_name=self.name, status="ready", prediction=prediction,
+                model_name=self.name,
+                status="ready",
+                prediction=prediction,
                 details={"output_semantics": self.output_semantics},
             )
         except Exception as exc:
-            return ModelResult(model_name=self.name, status="error", error=type(exc).__name__)
+            return ModelResult(
+                model_name=self.name, status="error", error=type(exc).__name__
+            )
