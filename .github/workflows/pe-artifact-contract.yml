@@ -4,9 +4,12 @@ on:
   pull_request:
     branches: [develop]
     paths:
+      - "app/app.py"
+      - "app/routes/**"
+      - "app/services/**"
       - "app/ml/pe/**"
-      - "app/routes/pe.py"
-      - "app/services/pe_analysis_service.py"
+      - "app/templates/index.html"
+      - "requirements.txt"
       - "tests/pe/**"
       - "scripts/fetch_pe_models.py"
       - "docker/pe-models.lock"
@@ -14,9 +17,12 @@ on:
   push:
     branches: [develop, "feature/**"]
     paths:
+      - "app/app.py"
+      - "app/routes/**"
+      - "app/services/**"
       - "app/ml/pe/**"
-      - "app/routes/pe.py"
-      - "app/services/pe_analysis_service.py"
+      - "app/templates/index.html"
+      - "requirements.txt"
       - "tests/pe/**"
       - "scripts/fetch_pe_models.py"
       - "docker/pe-models.lock"
@@ -27,7 +33,7 @@ permissions:
   contents: read
 
 jobs:
-  artifact-contract:
+  pe-integration:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -38,10 +44,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install PE test dependencies
-        run: python -m pip install pefile==2024.8.26 joblib==1.4.2 scikit-learn==1.5.2
+      - name: Install application and test dependencies
+        run: python -m pip install -r requirements.txt
 
-      - name: Run PE artifact contract tests
+      - name: Run PE and Flask regression tests
         run: python -m unittest discover -s tests/pe -v
 
       - name: Check downloader syntax
