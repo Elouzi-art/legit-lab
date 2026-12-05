@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import sys
 import tarfile
@@ -11,6 +12,7 @@ import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path, PurePosixPath
+from urllib.parse import urlparse
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 LOCK_PATH = REPOSITORY_ROOT / "docker" / "pe-models.lock"
@@ -32,6 +34,8 @@ def read_lock() -> dict:
     required = ("repository", "release_tag", "asset_name", "sha256", "output_dir")
     if any(not isinstance(data.get(key), str) or not data[key].strip() for key in required):
         raise DownloadError("Lock file is missing required string fields")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", data["repository"]):
+        raise DownloadError("repository must use owner/repository format")
     if "UNSET" in (data["release_tag"], data["asset_name"], data["sha256"]):
         raise DownloadError(
             "PE model release is not pinned yet; update docker/pe-models.lock "
@@ -43,9 +47,9 @@ def read_lock() -> dict:
         raise DownloadError("Lock sha256 must contain exactly 64 hexadecimal characters")
     if data["output_dir"] != "docker/pe-artifacts":
         raise DownloadError("output_dir must be exactly docker/pe-artifacts")
-    if "/" in data["asset_name"] or "\\" in data["asset_name"]:
-        raise DownloadError("asset_name must be a filename, not a path")
-    if not data["release_tag"].startswith("pe-models-v"):
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", data["asset_name"]):
+        raise DownloadError("asset_name must be a simple filename")
+    if not re.fullmatch(r"pe-models-v\\d+\\.\\d+\\.\\d+", data["release_tag"]):
         raise DownloadError("release_tag must use the pe-models-vX.Y.Z convention")
     return data
 
@@ -56,6 +60,10 @@ def download(url: str, destination: Path) -> None:
     )
     downloaded = 0
     with urllib.request.urlopen(request, timeout=60) as response, destination.open("wb") as out:
+        final_host = urlparse(response.geturl()).hostname
+        allowed_hosts = {"github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"}
+        if final_host not in allowed_hosts:
+            raise DownloadError(f"Unexpected GitHub release redirect host: {final_host}")
         while True:
             chunk = response.read(1024 * 1024)
             if not chunk:
