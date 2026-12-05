@@ -1,0 +1,54 @@
+name: PE artifact contract
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - "app/app.py"
+      - "app/routes/**"
+      - "app/services/**"
+      - "app/ml/pe/**"
+      - "app/templates/index.html"
+      - "requirements.txt"
+      - "tests/pe/**"
+      - "scripts/fetch_pe_models.py"
+      - "docker/pe-models.lock"
+      - ".github/workflows/pe-artifact-contract.yml"
+  push:
+    branches: [develop, "feature/**"]
+    paths:
+      - "app/app.py"
+      - "app/routes/**"
+      - "app/services/**"
+      - "app/ml/pe/**"
+      - "app/templates/index.html"
+      - "requirements.txt"
+      - "tests/pe/**"
+      - "scripts/fetch_pe_models.py"
+      - "docker/pe-models.lock"
+      - ".github/workflows/pe-artifact-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pe-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install application and test dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Run PE and Flask regression tests
+        run: python -m unittest discover -s tests/pe -v
+
+      - name: Check downloader syntax
+        run: python -m py_compile scripts/fetch_pe_models.py

@@ -1,0 +1,8 @@
+{
+  "manifest_version": 1,
+  "model_name": "random_forest",
+  "status": "not_trained",
+  "feature_schema_version": "pe-chapter04-v1",
+  "artifact": null,
+  "reason": "No reviewed Random Forest model has been trained and released."
+}

@@ -1,0 +1,1 @@
+"""PE model adapters; each preserves its own prediction semantics."""
