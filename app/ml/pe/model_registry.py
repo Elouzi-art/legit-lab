@@ -35,7 +35,10 @@ class PEModelRegistry:
                 self.status[name] = {"status": entry["status"], "reason": entry.get("reason", "")}
                 continue
             try:
-                adapter = ADAPTERS[name]()
+                adapter_type = ADAPTERS[name]
+                if entry["output_semantics"] != adapter_type.output_semantics:
+                    raise ValueError("Model output semantics do not match adapter contract")
+                adapter = adapter_type()
                 artifact_path = (self.bundle_dir / entry["artifact"]).resolve()
                 adapter.load(str(artifact_path))
                 self.models[name] = adapter
