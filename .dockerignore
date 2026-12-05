@@ -17,6 +17,8 @@ tests/
 docs/
 app/uploads/*
 !app/uploads/.gitkeep
+app/data/*.csv
+app/data/*.joblib
 
 # Keep docker/pe-artifacts/ in the build context when CI stages a
 # checksum-verified GitHub Release bundle before docker build.
