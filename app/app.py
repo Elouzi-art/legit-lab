@@ -136,9 +136,13 @@ def _vt_url_verdict(vt_result):
     return _vt_file_verdict(vt_result)
 
 
-# PE is registered as an independent blueprint. Existing URL/PDF endpoints
-# and their analysis functions remain unchanged.
-from routes.pe import pe_bp
+# Keep the legacy URL/PDF route handlers untouched. Import the PE blueprint
+# correctly both when running "python app.py" and when importing app.app in tests.
+if __package__:
+    from .routes.pe import pe_bp
+else:
+    from routes.pe import pe_bp
+
 app.register_blueprint(pe_bp)
 
 
