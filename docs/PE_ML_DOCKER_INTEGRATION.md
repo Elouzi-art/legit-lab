@@ -110,13 +110,13 @@ Implemented on `feature/pe-analysis-application`:
 - Training/preparation/evaluation entry points.
 - Local manifest with truthful not-trained/unavailable states.
 - GitHub Release downloader and artifact contract CI.
-- Initial PE tests and local Docker Compose configuration.
+- Initial PE tests, Flask upload integration tests, service tests, adapter JSON-serialization tests and local Docker Compose configuration.
 
 Not implemented/validated yet:
 - Real trained Decision Tree, Random Forest or K-Means artifacts.
 - HMM sequence dataset, implementation and evaluation.
 - HTML/PDF PE report and VirusTotal SHA-256 integration.
-- URL/PDF regression and Flask upload integration test coverage.
+- Execution of the full Flask regression suite against the existing URL/PDF service integrations (current tests verify their routes remain registered and the homepage renders without invoking external services).
 - Dockerfile integration of the release bundle, Docker build and image scan.
 - GitHub Release or Docker Hub publication.
 
