@@ -11,3 +11,4 @@ tldextract==5.1.2
 urllib3>=2.8.0
 setuptools>=78.1.1
 msgpack>=1.1.3
+pandas>=2.2,<4

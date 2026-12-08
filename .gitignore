@@ -27,3 +27,8 @@ app/uploads/*
 Thumbs.db
 .vscode/
 .idea/
+
+# Tests / PE dataset
+.pytest_cache/
+data/pe_split/
+app/data/pe_split/
