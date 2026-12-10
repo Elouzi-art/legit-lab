@@ -197,7 +197,23 @@ A checklist is not evidence. Do not mark a task Done merely because code was pus
 - Record decisions that affect dataset versions, score semantics, model availability or Docker packaging.
 - If the HMM data gate fails, document the evidence and keep the HMM unavailable/experimental.
 - If a sprint commitment becomes unrealistic, re-plan with the team rather than lowering the Definition of Done.
+## CI quality checks
 
+Every pull request to `develop` (and every push to `develop`, `feature/**` and `docs/**`) runs the `CI` workflow. A PR must be green before merge.
+
+| Check | Purpose |
+|---|---|
+| Syntax check (`compileall`) | Detects Python syntax errors in `app`, `scripts`, `training` and `tests`. |
+| Lint (`ruff`, critical rules E9, F63, F7, F82) | Detects syntax errors and undefined names. |
+| Forbidden files guard | Fails if `.exe`, `.dll`, `.joblib`, `.pkl` or `.env` files are tracked by Git. |
+| PE and Flask regression tests | Runs `python -m unittest discover -s tests/pe -v`. |
+| Downloader syntax | Compiles `scripts/fetch_pe_models.py`. |
+
+Run the same checks locally before opening a PR:
+
+    python3 -m compileall -q app scripts training tests
+    ruff check --select E9,F63,F7,F82 app scripts training tests
+    python3 -m unittest discover -s tests/pe -v
 ## 10. Related project documents
 
 - [Jira-ready backlog](setup/jira/PRODUCT_BACKLOG.md)
