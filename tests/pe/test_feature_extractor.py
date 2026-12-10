@@ -79,7 +79,7 @@ class FeatureExtractorTests(unittest.TestCase):
         fake_pe.NT_HEADERS = object()
         fake_pe.DIRECTORY_ENTRY_IMPORT = [
             SimpleNamespace(
-                dll=b"KERNEL32.dll\\x00",
+                dll=b"KERNEL32.dll\x00",
                 imports=[
                     SimpleNamespace(name=b"CreateFileW", ordinal=None),
                     SimpleNamespace(name=None, ordinal=17),
@@ -123,7 +123,7 @@ class FeatureExtractorTests(unittest.TestCase):
         fake_pe.DOS_HEADER = object()
         fake_pe.NT_HEADERS = object()
         fake_pe.DIRECTORY_ENTRY_IMPORT = [
-            SimpleNamespace(dll=b"\\xff.dll", imports=[])
+            SimpleNamespace(dll=b"\xff.dll", imports=[])
         ]
         fake_module = self._fake_pe_module(fake_pe)
 
