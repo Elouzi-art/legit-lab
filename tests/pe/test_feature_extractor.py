@@ -111,6 +111,7 @@ class FeatureExtractorTests(unittest.TestCase):
         fake_pe = Mock()
         fake_pe.DOS_HEADER = object()
         fake_pe.NT_HEADERS = object()
+        fake_pe.DIRECTORY_ENTRY_IMPORT = []
         fake_module = self._fake_pe_module(fake_pe)
 
         with patch.dict(sys.modules, {"pefile": fake_module}):
