@@ -4,7 +4,12 @@ import argparse
 from pathlib import Path
 import pandas as pd
 from sklearn.model_selection import train_test_split
-from app.ml.pe.feature_schema import FEATURE_COLUMNS, LABEL_COLUMN
+from app.ml.pe.feature_schema import (
+    FEATURE_COLUMNS,
+    LABEL_COLUMN,
+    LEGITIMATE_LABEL,
+    MALICIOUS_LABEL,
+)
 
 def prepare(input_csv: Path, output_dir: Path, seed: int = 42):
     frame = pd.read_csv(input_csv)
@@ -15,8 +20,23 @@ def prepare(input_csv: Path, output_dir: Path, seed: int = 42):
     frame = frame[required].drop_duplicates()
     if frame.isna().any().any():
         raise ValueError("Missing values detected; define a reviewed imputation policy first")
-    if not set(frame[LABEL_COLUMN].unique()).issubset({0, 1}):
+    expected_labels = {MALICIOUS_LABEL, LEGITIMATE_LABEL}
+    observed_labels = set(frame[LABEL_COLUMN].unique())
+
+    if not observed_labels.issubset(expected_labels):
         raise ValueError("Expected label mapping: 0=malicious, 1=legitimate")
+
+    if observed_labels != expected_labels:
+        raise ValueError(
+            "Dataset must contain both classes: "
+            "0=malicious and 1=legitimate"
+        )
+
+    class_counts = frame[LABEL_COLUMN].value_counts()
+    if class_counts.min() < 2:
+        raise ValueError(
+            "Each class must contain at least 2 samples for stratified splitting"
+        )
     output_dir.mkdir(parents=True, exist_ok=True)
     train, test = train_test_split(frame, test_size=0.2, random_state=seed,
                                    stratify=frame[LABEL_COLUMN])
