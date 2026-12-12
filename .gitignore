@@ -32,3 +32,8 @@ Thumbs.db
 .pytest_cache/
 data/pe_split/
 app/data/pe_split/
+
+# PE training data and models (never commit)
+references/Chapter04/datasets/
+training/pe/processed/
+training/pe/models/
