@@ -33,7 +33,10 @@ Thumbs.db
 data/pe_split/
 app/data/pe_split/
 # PE training datasets and generated model artifacts
-/training/pe/processed/
+/training/pe/processed/*
+!/training/pe/processed/random_forest/
+/training/pe/processed/random_forest/*
+!/training/pe/processed/random_forest/model.joblib
 /references/Chapter04/datasets/MalwareArtifacts.csv
 
 # Temporary local Random Forest verification scripts
