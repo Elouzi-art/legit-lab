@@ -32,3 +32,10 @@ Thumbs.db
 .pytest_cache/
 data/pe_split/
 app/data/pe_split/
+# PE training datasets and generated model artifacts
+/training/pe/processed/
+/references/Chapter04/datasets/MalwareArtifacts.csv
+
+# Temporary local Random Forest verification scripts
+/test_rf_prediction.py
+/validate_rf_manifest.py
