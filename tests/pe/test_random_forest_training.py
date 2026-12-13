@@ -78,15 +78,8 @@ class RandomForestTrainingTests(unittest.TestCase):
         self.assertEqual(report["cv_folds"], 3)
         self.assertEqual(len(report["candidates"]), 2)
         self.assertIn("selected_parameters", report)
-        self.assertEqual(
-            sorted(
-                item["cv_macro_f1_mean"] for item in report["candidates"]
-            ),
-            sorted(
-                (item["cv_macro_f1_mean"] for item in report["candidates"]),
-                reverse=True,
-            ),
-        )
+        scores = [item["cv_macro_f1_mean"] for item in report["candidates"]]
+        self.assertEqual(scores, sorted(scores, reverse=True))
 
     def test_evaluation_reports_error_rates_latency_and_complexity(self):
         X, y = load_dataset(self.train)
