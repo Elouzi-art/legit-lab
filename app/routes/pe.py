@@ -11,10 +11,13 @@ from werkzeug.utils import secure_filename
 
 if __package__ and __package__.startswith("app."):
     from app.services.pe_analysis_service import PEAnalysisService
-    from app.ml.pe.feature_extractor import PEExtractionError
+    from app.ml.pe.feature_extractor import (
+        MAX_PE_FILE_SIZE_BYTES,
+        PEExtractionError,
+    )
 else:
     from services.pe_analysis_service import PEAnalysisService
-    from ml.pe.feature_extractor import PEExtractionError
+    from ml.pe.feature_extractor import MAX_PE_FILE_SIZE_BYTES, PEExtractionError
 
 pe_bp = Blueprint("pe", __name__)
 _ALLOWED_EXTENSIONS = {".exe", ".dll"}
@@ -45,7 +48,11 @@ def analyze_pe():
     if suffix not in _ALLOWED_EXTENSIONS:
         return jsonify({"error": "Only .exe and .dll files are accepted"}), 415
 
-    limit = current_app.config.get("MAX_CONTENT_LENGTH", 20 * 1024 * 1024)
+    configured_limit = current_app.config.get("MAX_CONTENT_LENGTH")
+    limit = min(
+        configured_limit or MAX_PE_FILE_SIZE_BYTES,
+        MAX_PE_FILE_SIZE_BYTES,
+    )
     temp_path = None
     try:
         with tempfile.NamedTemporaryFile(prefix="legitlab-pe-", suffix=suffix, delete=False) as tmp:
