@@ -37,11 +37,20 @@ Labels, hashes and family information are never used as features.
 
 ## Protocol
 
-1. Validate both files (columns, numeric values, no gaps, labels in {0, 1}).
-2. Refuse to run if a row appears in both train and test (leakage guard).
-3. Choose hyperparameters by 5-fold stratified cross-validation on the train
-   file only, scored by macro-F1.
-4. Evaluate once on the held-out test file.
+The shared preparation pipeline now uses a seeded 5-fold
+`StratifiedGroupKFold` and keeps identical eight-feature vectors in one split.
+Both Decision Tree and Random Forest must consume the same generated
+`training/pe/processed/train.csv` and `test.csv`. The split manifest records
+class counts, duplicate handling, feature overlap and SHA-256 hashes.
+
+The metrics below were produced using the earlier stratified random split.
+They are retained as historical evidence only and **must not be compared with
+Random Forest results or presented as results on the current shared split**.
+Retrain M1 on the current shared split and replace this section with newly
+verified held-out metrics before declaring M1 evaluation complete.
+
+Hyperparameter tuning remains restricted to the training split; the held-out
+test split is used once for final evaluation.
 
 Search grid: `max_depth` in {4, 6, 8, 12, 16, 24}, `min_samples_leaf` in
 {1, 5, 20}, `class_weight` in {None, balanced}. Seed 42 everywhere.
