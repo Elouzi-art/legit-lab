@@ -104,6 +104,14 @@ Develop model contributions independently, establish the import-sequence path fo
 - Do not claim HMM detection quality without appropriate sequential data.
 - Preserve URL/PDF functionality.
 
+## Current completion evidence (GitHub audit)
+
+- D5 static import extraction and PE hardening are merged; the top-N vocabulary/corpus builder is being completed separately because static import order is not runtime behavior.
+- M1 and M2 implementations are merged. A shared grouped split is being introduced; published historical metrics must be regenerated before cross-model comparison.
+- M3 was a two-cluster prototype; multi-k evaluation, external metrics, persisted pipeline, tests and documentation are being added.
+- M4 remains correctly unavailable pending a legally usable labeled sequential corpus.
+- O2 upload validation and cleanup are implemented, but a hard analysis wall-clock timeout still requires a safe isolated-worker design and verification.
+
 ## Exit criteria
 
 - [ ] D5 extractor, schema, tests and documentation are reviewed.

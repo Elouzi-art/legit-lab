@@ -1,28 +1,41 @@
-# PE import-sequence extraction
+# Static PE import sequence
 
-## Purpose
+`extract_import_sequence(path)` reads the PE import directory as data and
+returns deterministic descriptor/thunk order tokens in the form
+`lowercase_dll!Function` or `lowercase_dll!ordinal_N`. It does not execute
+the file. Delay-load imports are not included.
 
-The PE feature extractor exposes `extract_import_sequence(file_path)` for sequence-model integrations. It parses the Windows PE import directory as data; it never executes or loads the uploaded binary as code.
+## Local corpus builder
 
-## Output contract
+The optional builder accepts a CSV manifest with these columns:
 
-The function returns a `list[str]` in this format:
+| Column | Meaning |
+|---|---|
+| `sample_id` | Stable, unique identifier |
+| `label` | `0` malicious or `1` legitimate |
+| `path` | Local path to a PE sample; relative paths resolve from the manifest |
+| `split` | `train` or `test`, assigned before vocabulary fitting |
 
-- Named import: `lowercase_dll_name!ImportedSymbol`
-- Ordinal import: `lowercase_dll_name!ordinal_<number>`
+Example:
 
-Descriptors are traversed in the order returned by the PE import directory, and each descriptor's thunk entries are traversed in their parser-provided order. An absent or empty import directory produces an empty list.
+```bash
+python -m training.pe.build_import_corpus \
+  --manifest /secure/local-data/pe-manifest.csv \
+  --output-dir /secure/local-data/import-corpus \
+  --max-vocab-size 5000
+```
 
-Missing files, directories, empty files, malformed or unsupported PE structures, invalid import names, and parser failures raise `PEExtractionError`. Parser resources are closed in a `finally` block.
+The script extracts import tokens statically, learns the top-N vocabulary from
+**training samples only**, maps all out-of-vocabulary tokens (including
+test-only tokens) to `<UNK>`, and writes `sequences.jsonl`,
+`vocabulary.json` and `corpus_report.json`. Binary files are never copied
+into the output or repository. Keep the source corpus in controlled local
+storage and review its provenance and license before research use.
 
-## Critical interpretation limitation
+## Critical scientific limitation
 
-This output is **not** a runtime API-call trace. It is a static list of symbols declared in the PE import table. It does not establish whether, when, how often, or in what order the program calls those APIs. Dynamic API resolution (for example, resolving symbols at runtime) is also not represented by the ordinary import table.
-
-Consequently, this extractor alone does not provide meaningful runtime sequences for an HMM. Do not train or evaluate an HMM as if these observations were chronological execution events. A defensible HMM workflow still requires a suitable sequence corpus, an explicit observation-generation protocol, labels, and a held-out evaluation design. The Chapter 04 tabular feature CSV is not such a corpus.
-
-## Scope
-
-- Static import directory only; delay-load imports are not currently included.
-- No malware sample is required by the unit tests; parser behavior is tested with synthetic files and mocked PE structures.
-- This feature does not change the Chapter 04 tabular feature schema or the URL/PDF analysis paths.
+These are ordered declarations in a PE import table, not chronological runtime
+API calls. The generated corpus therefore does **not** satisfy the HMM runtime
+behavior data gate and must not be used to claim runtime malware detection.
+HMM remains unavailable until an appropriate, legally usable, labeled
+sequential corpus and held-out protocol are independently validated.
