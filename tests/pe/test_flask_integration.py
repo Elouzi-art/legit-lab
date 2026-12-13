@@ -128,6 +128,58 @@ class PEFlaskIntegrationTests(unittest.TestCase):
         self.assertIsNotNone(service.received_path)
         self.assertFalse(service.received_path.exists())
 
+
+    def test_parser_failure_removes_temporary_file(self):
+        class FailingService:
+            def __init__(self):
+                self.received_path = None
+
+            def analyze(self, path):
+                self.received_path = Path(path)
+                raise pe_routes.PEExtractionError("synthetic parser failure")
+
+        service = FailingService()
+        with patch.object(pe_routes, "_get_service", return_value=service):
+            response = self.client.post(
+                "/analyze/pe",
+                data={"pe_file": (io.BytesIO(b"MZsynthetic-test-data"), "sample.exe")},
+                content_type="multipart/form-data",
+            )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIsNotNone(service.received_path)
+        self.assertFalse(service.received_path.exists())
+
+    def test_unexpected_analysis_failure_removes_temporary_file(self):
+        class FailingService:
+            def __init__(self):
+                self.received_path = None
+
+            def analyze(self, path):
+                self.received_path = Path(path)
+                raise RuntimeError("synthetic internal failure")
+
+        service = FailingService()
+        with patch.object(pe_routes, "_get_service", return_value=service):
+            response = self.client.post(
+                "/analyze/pe",
+                data={"pe_file": (io.BytesIO(b"MZsynthetic-test-data"), "sample.exe")},
+                content_type="multipart/form-data",
+            )
+
+        self.assertEqual(response.status_code, 500)
+        self.assertIsNotNone(service.received_path)
+        self.assertFalse(service.received_path.exists())
+
+    def test_mz_file_with_malformed_pe_headers_is_rejected_and_cleaned(self):
+        pe_routes._service = None
+        response = self.client.post(
+            "/analyze/pe",
+            data={"pe_file": (io.BytesIO(b"MZ" + b"not-a-valid-pe"), "broken.exe")},
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(response.status_code, 400)
+
     def test_request_size_limit_returns_json_413(self):
         app_module.app.config["MAX_CONTENT_LENGTH"] = 1024
         response = self.client.post(
