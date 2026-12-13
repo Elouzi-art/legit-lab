@@ -51,9 +51,10 @@ def load_manifest(manifest_path: str | Path) -> list[dict]:
         split = (row.get("split") or "").strip().lower()
         if split not in {"train", "test"}:
             raise CorpusBuildError(f"Split must be train or test at row {row_number}")
-        raw_path = Path((row.get("path") or "").strip())
-        if not str(raw_path):
+        raw_path_value = (row.get("path") or "").strip()
+        if not raw_path_value:
             raise CorpusBuildError(f"Missing path at row {row_number}")
+        raw_path = Path(raw_path_value)
         sample_path = raw_path if raw_path.is_absolute() else manifest.parent / raw_path
         normalized.append(
             {
