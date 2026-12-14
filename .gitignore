@@ -33,3 +33,9 @@ Thumbs.db
 data/pe_split/
 app/data/pe_split/
 
+
+# Generated PE training splits (local only)
+training/pe/processed/
+
+# Generated PE training artifacts (local only)
+training/pe/artifacts/
