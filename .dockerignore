@@ -22,3 +22,14 @@ app/data/*.joblib
 
 # Keep docker/pe-artifacts/ in the build context when CI stages a
 # checksum-verified GitHub Release bundle before docker build.
+
+# Not needed at runtime
+scripts/
+setup/
+assets/
+*.md
+.pytest_cache/
+docker/pe-artifacts/**/*.csv
+
+**/__pycache__/
+**/*.py[cod]
