@@ -67,6 +67,30 @@ docker pull elouzi09/legit-lab:latest
 docker run --rm -p 5000:5000 elouzi09/legit-lab:latest
 ```
 
+### Build and run locally (Python 3.12 image)
+
+```bash
+docker build -t legit-lab:sprint-2 .
+docker run -d --name legit-lab -p 5000:5000 --env-file .env legit-lab:sprint-2
+curl http://localhost:5000/healthz          # {"status":"ok"}
+docker rm -f legit-lab
+```
+
+| Variable | Purpose | Default |
+|---|---|---|
+| `PORT` | Listening port inside the container | `5000` |
+| `WEB_CONCURRENCY` / `GUNICORN_THREADS` / `GUNICORN_TIMEOUT` | gunicorn workers / threads / timeout (s) | `1` / `4` / `60` |
+| `FLASK_SECRET_KEY` | Session secret (set it if you raise workers above 1) | random per process |
+| `LEGIT_LAB_PE_BUNDLE_DIR` | Directory of a SHA-256-verified PE model bundle, e.g. a read-only mount | built-in "not trained" bundle |
+| `VT_API_KEY`, `GSB_API_KEY`, `URLHAUS_AUTH_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY` | Optional threat-intel / LLM keys | unset |
+
+Without a PE model bundle the container starts normally and `POST /analyze/pe`
+reports Decision Tree / Random Forest / K-Means as `not_trained` and HMM as
+`unavailable`. To use a bundle, mount it read-only and point the variable at it:
+`-v "$PWD/docker/pe-artifacts:/models/pe:ro" -e LEGIT_LAB_PE_BUNDLE_DIR=/models/pe`.
+`docker compose up --build` uses the hardened `docker-compose.yml`
+(read-only root filesystem, `no-new-privileges`).
+
 ### 3. Open the interface
 
 Visit:
