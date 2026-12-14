@@ -115,7 +115,13 @@ def main() -> int:
             artifact = source / "model.joblib"
             if not artifact.is_file():
                 raise SystemExit(f"Missing {artifact}. Train {name} first (see README).")
-            trained_at, metrics, protocol = model_info(name, source)
+            try:
+                trained_at, metrics, protocol = model_info(name, source)
+            except (KeyError, TypeError) as exc:
+                raise SystemExit(
+                    f"{name}: the report in {source} is missing {exc}. It was produced by an "
+                    "older training script: retrain with the current scripts (see README)."
+                )
             target = output / "models" / name
             target.mkdir(parents=True)
             shutil.copy2(artifact, target / "model.joblib")
