@@ -1,11 +1,14 @@
-"""Evaluate and train K-Means as an unsupervised PE anomaly signal.
+"""Train and evaluate K-Means as an unsupervised PE anomaly signal.
 
-Labels are used only for external cluster evaluation (purity/ARI/NMI), never
-for fitting K-Means and never as malware probabilities.
+Labels are used only for external evaluation, never for fitting or selecting k.
+Cluster IDs are not malware labels, scores, or probabilities.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
+import platform
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 
@@ -40,8 +43,15 @@ class KMeansDataError(ValueError):
     """Raised when the clustering input violates the PE dataset contract."""
 
 
+def sha256_file(path: str | Path) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
 def load_dataset(path: str | Path) -> tuple[pd.DataFrame, np.ndarray]:
-    """Load the eight PE features and optional external evaluation labels."""
+    """Load PE features and labels reserved for external evaluation."""
     source = Path(path)
     if not source.is_file():
         raise KMeansDataError(f"Dataset not found: {source}")
@@ -51,8 +61,8 @@ def load_dataset(path: str | Path) -> tuple[pd.DataFrame, np.ndarray]:
     missing = [column for column in required if column not in frame.columns]
     if missing:
         raise KMeansDataError(f"Dataset missing columns: {missing}")
-    frame = frame[required].copy()
 
+    frame = frame[required].copy()
     for column in required:
         try:
             frame[column] = pd.to_numeric(frame[column], errors="raise")
@@ -63,15 +73,61 @@ def load_dataset(path: str | Path) -> tuple[pd.DataFrame, np.ndarray]:
         raise KMeansDataError("Dataset is empty or contains missing values")
     if not np.isfinite(frame.to_numpy(dtype=float)).all():
         raise KMeansDataError("Dataset contains non-finite values")
-    if not (frame[list(FEATURE_COLUMNS)] >= 0).all().all():
+
+    features = frame[list(FEATURE_COLUMNS)]
+    if not (features >= 0).all().all():
         raise KMeansDataError("PE features must be non-negative")
-    if not set(frame[LABEL_COLUMN].unique()).issubset(
-        {MALICIOUS_LABEL, LEGITIMATE_LABEL}
-    ):
+
+    labels = frame[LABEL_COLUMN]
+    if not set(labels.unique()).issubset({MALICIOUS_LABEL, LEGITIMATE_LABEL}):
         raise KMeansDataError("Labels must be 0=malicious and 1=legitimate")
     if frame.duplicated().any():
         raise KMeansDataError("Exact duplicate rows must be removed before clustering")
-    return frame[list(FEATURE_COLUMNS)], frame[LABEL_COLUMN].to_numpy(dtype=int)
+
+    return features, labels.to_numpy(dtype=int)
+
+
+def _validate_split(
+    train_features: pd.DataFrame,
+    test_features: pd.DataFrame,
+    test_labels: np.ndarray,
+) -> None:
+    if len(train_features) < 3 or len(test_features) < 3:
+        raise KMeansDataError("Train and test sets must each contain at least three samples")
+    if len(test_features) != len(test_labels):
+        raise KMeansDataError("Test features and labels have different lengths")
+    if len(np.unique(test_labels)) < 2:
+        raise KMeansDataError("External test evaluation requires both labels")
+
+    train_vectors = set(map(tuple, train_features[list(FEATURE_COLUMNS)].to_numpy()))
+    test_vectors = set(map(tuple, test_features[list(FEATURE_COLUMNS)].to_numpy()))
+    if train_vectors.intersection(test_vectors):
+        raise KMeansDataError(
+            "Identical feature vectors occur across train/test splits"
+        )
+
+
+def _internal_metrics(
+    features: np.ndarray,
+    cluster_ids: np.ndarray,
+) -> dict:
+    unique_clusters = np.unique(cluster_ids)
+    if len(unique_clusters) < 2 or len(unique_clusters) >= len(features):
+        raise KMeansDataError("Internal metrics require between 2 and n-1 clusters")
+
+    return {
+        "silhouette": float(silhouette_score(features, cluster_ids)),
+        "calinski_harabasz": float(
+            calinski_harabasz_score(features, cluster_ids)
+        ),
+        "davies_bouldin": float(davies_bouldin_score(features, cluster_ids)),
+        "cluster_sizes": {
+            str(int(cluster)): int(count)
+            for cluster, count in zip(
+                *np.unique(cluster_ids, return_counts=True)
+            )
+        },
+    }
 
 
 def cluster_purity(labels_true: np.ndarray, clusters: np.ndarray) -> float:
@@ -84,103 +140,156 @@ def cluster_purity(labels_true: np.ndarray, clusters: np.ndarray) -> float:
 
 
 def evaluate_kmeans(
-    features: pd.DataFrame,
-    external_labels: np.ndarray,
+    train_features: pd.DataFrame,
+    test_features: pd.DataFrame,
+    test_labels: np.ndarray,
     k_values: tuple[int, ...] | list[int] = DEFAULT_K_VALUES,
     seed: int = SEED,
-) -> tuple[dict, dict[int, Pipeline]]:
-    """Fit independent scaled K-Means pipelines and compare clustering metrics."""
-    if len(features) < 3:
-        raise KMeansDataError("At least three samples are required")
-    if len(np.unique(external_labels)) < 2:
-        raise KMeansDataError("External evaluation requires both labels")
+) -> tuple[dict, Pipeline]:
+    """Select k on train-only silhouette, then evaluate once on held-out test."""
+    _validate_split(train_features, test_features, test_labels)
 
-    results: dict[str, dict] = {}
+    train_array = train_features.astype(float)
+    test_array = test_features.astype(float)
+
+    candidates: dict[str, dict] = {}
     models: dict[int, Pipeline] = {}
+
     for k in sorted(set(int(value) for value in k_values)):
-        if k < 2 or k >= len(features):
-            continue
-        pipeline = Pipeline(
-            [
-                ("scaler", StandardScaler()),
-                (
-                    "kmeans",
-                    KMeans(n_clusters=k, n_init=20, random_state=seed),
-                ),
-            ]
-        )
-        cluster_ids = pipeline.fit_predict(features.to_numpy(dtype=float))
-        if len(np.unique(cluster_ids)) < 2:
+        if k < 2 or k >= len(train_features):
             continue
 
-        scaled = pipeline.named_steps["scaler"].transform(
-            features.to_numpy(dtype=float)
-        )
-        results[str(k)] = {
+        pipeline = Pipeline([
+            ("scaler", StandardScaler()),
+            ("kmeans", KMeans(n_clusters=k, n_init=20, random_state=seed)),
+        ])
+
+        train_clusters = pipeline.fit_predict(train_array)
+        if len(np.unique(train_clusters)) < 2:
+            continue
+
+        scaled_train = pipeline.named_steps["scaler"].transform(train_array)
+        try:
+            metrics = _internal_metrics(scaled_train, train_clusters)
+        except KMeansDataError:
+            continue
+
+        candidates[str(k)] = {
             "k": k,
-            "silhouette": float(silhouette_score(scaled, cluster_ids)),
-            "calinski_harabasz": float(
-                calinski_harabasz_score(scaled, cluster_ids)
-            ),
-            "davies_bouldin": float(davies_bouldin_score(scaled, cluster_ids)),
-            "external_purity": cluster_purity(external_labels, cluster_ids),
-            "external_adjusted_rand_index": float(
-                adjusted_rand_score(external_labels, cluster_ids)
-            ),
-            "external_normalized_mutual_info": float(
-                normalized_mutual_info_score(external_labels, cluster_ids)
-            ),
-            "cluster_sizes": {
-                str(int(cluster)): int(count)
-                for cluster, count in zip(
-                    *np.unique(cluster_ids, return_counts=True)
-                )
-            },
-            "semantics": "Unsupervised cluster assignment; not a malware probability.",
+            "train_metrics": metrics,
+            "selection_metric": "train silhouette",
+            "semantics": "Unsupervised clustering; not a malware probability.",
         }
         models[k] = pipeline
 
-    if not results:
+    if not candidates:
         raise KMeansDataError("No valid k value produced a usable clustering")
-    best_k = max(results, key=lambda key: results[key]["silhouette"])
-    return {"selected_k_by_silhouette": int(best_k), "candidates": results}, models
+
+    best_k = max(
+        candidates,
+        key=lambda key: candidates[key]["train_metrics"]["silhouette"],
+    )
+    selected_model = models[int(best_k)]
+
+    # The scaler is already fitted on train. Test is transformed, never fitted.
+    scaled_test = selected_model.named_steps["scaler"].transform(test_array)
+    test_clusters = selected_model.named_steps["kmeans"].predict(scaled_test)
+
+    try:
+        test_metrics = _internal_metrics(scaled_test, test_clusters)
+        test_metrics["internal_metrics_status"] = "available"
+    except KMeansDataError as exc:
+        test_metrics = {
+            "internal_metrics_status": "unavailable",
+            "internal_metrics_error": str(exc),
+        }
+
+    test_metrics.update({
+        "external_purity": cluster_purity(test_labels, test_clusters),
+        "external_adjusted_rand_index": float(
+            adjusted_rand_score(test_labels, test_clusters)
+        ),
+        "external_normalized_mutual_info": float(
+            normalized_mutual_info_score(test_labels, test_clusters)
+        ),
+    })
+
+    return {
+        "selected_k_by_train_silhouette": int(best_k),
+        "selection_split": "train",
+        "candidates": candidates,
+        "held_out_test": test_metrics,
+    }, selected_model
 
 
 def run(
-    input_csv: str | Path,
+    train_csv: str | Path,
+    test_csv: str | Path,
     output_dir: str | Path,
     k_values: tuple[int, ...] | list[int] = DEFAULT_K_VALUES,
     seed: int = SEED,
+    *,
+    dataset_path: str | Path | None = None,
+    provenance: str = "Source dataset provenance not supplied.",
 ) -> dict:
-    """Train candidates, save the silhouette-selected pipeline and report."""
-    features, labels = load_dataset(input_csv)
-    report, models = evaluate_kmeans(features, labels, k_values, seed)
-    selected_k = report["selected_k_by_silhouette"]
-    model = models[selected_k]
+    """Train candidates on train data and evaluate the selected model on test."""
+    train_features, _train_labels = load_dataset(train_csv)
+    test_features, test_labels = load_dataset(test_csv)
+
+    report, model = evaluate_kmeans(
+        train_features,
+        test_features,
+        test_labels,
+        k_values,
+        seed,
+    )
 
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
     artifact = output / "model.joblib"
     joblib.dump(model, artifact)
 
-    report.update(
-        {
-            "algorithm": "KMeans",
-            "feature_schema_version": FEATURE_SCHEMA_VERSION,
-            "features": list(FEATURE_COLUMNS),
-            "random_seed": seed,
-            "sample_count": len(features),
-            "fit_semantics": "Features only; labels used only for external evaluation.",
-            "artifact": artifact.name,
-            "artifact_bytes": artifact.stat().st_size,
-            "scikit_learn_version": sklearn.__version__,
-            "limitations": [
-                "Cluster IDs are arbitrary and are not malware labels or probabilities.",
-                "Purity, ARI and NMI are external evaluation metrics, not supervised training objectives.",
-                "The result is an exploratory anomaly signal and must not produce a standalone verdict.",
-            ],
-        }
-    )
+    report.update({
+        "algorithm": "KMeans",
+        "feature_schema_version": FEATURE_SCHEMA_VERSION,
+        "features": list(FEATURE_COLUMNS),
+        "random_seed": seed,
+        "train_sample_count": len(train_features),
+        "test_sample_count": len(test_features),
+        "fit_semantics": (
+            "Scaler and K-Means fitted on train features only; "
+            "labels are excluded from fitting and k selection."
+        ),
+        "test_evaluation_semantics": (
+            "Held-out test features are transformed and predicted; "
+            "test labels are used only for external evaluation."
+        ),
+        "artifact": artifact.name,
+        "artifact_bytes": artifact.stat().st_size,
+        "scikit_learn_version": sklearn.__version__,
+        "python_version": platform.python_version(),
+        "environment": {
+            "python": platform.python_version(),
+            "scikit_learn": sklearn.__version__,
+            "pandas": pd.__version__,
+            "numpy": np.__version__,
+            "joblib": joblib.__version__,
+        },
+        "model_sha256": sha256_file(artifact),
+        "dataset": Path(dataset_path).name if dataset_path else None,
+        "dataset_provenance": provenance,
+        "dataset_sha256": sha256_file(dataset_path) if dataset_path else None,
+        "train_sha256": sha256_file(train_csv),
+        "test_sha256": sha256_file(test_csv),
+        "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "limitations": [
+            "Cluster IDs are arbitrary and are not malware labels or probabilities.",
+            "Purity, ARI and NMI are external evaluation metrics, not training objectives.",
+            "K-Means is an exploratory unsupervised signal, not a standalone verdict.",
+            "Grouping identical feature vectors does not guarantee separation by malware family or time.",
+        ],
+    })
+
     (output / "clustering_report.json").write_text(
         json.dumps(report, indent=2, allow_nan=False),
         encoding="utf-8",
@@ -190,16 +299,36 @@ def run(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument("--train", type=Path, required=True)
+    parser.add_argument("--test", type=Path, required=True)
     parser.add_argument(
         "--output-dir",
         type=Path,
         default=Path("training/pe/models/kmeans"),
     )
-    parser.add_argument("--k-values", type=int, nargs="+", default=list(DEFAULT_K_VALUES))
+    parser.add_argument(
+        "--k-values",
+        type=int,
+        nargs="+",
+        default=list(DEFAULT_K_VALUES),
+    )
     parser.add_argument("--seed", type=int, default=SEED)
+    parser.add_argument("--dataset", type=Path)
+    parser.add_argument(
+        "--provenance",
+        default="Source dataset provenance not supplied.",
+    )
     args = parser.parse_args()
-    report = run(args.input, args.output_dir, args.k_values, args.seed)
+
+    report = run(
+        args.train,
+        args.test,
+        args.output_dir,
+        args.k_values,
+        args.seed,
+        dataset_path=args.dataset,
+        provenance=args.provenance,
+    )
     print(json.dumps(report, indent=2))
 
 

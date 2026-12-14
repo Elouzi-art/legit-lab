@@ -45,6 +45,12 @@ def index():
     return render_template("index.html", t=t(lang), lang=lang, langs=list(TRANSLATIONS.keys()))
 
 
+@app.route("/healthz")
+def healthz():
+    """Liveness probe: no external calls, no model loading, no training."""
+    return {"status": "ok"}, 200
+
+
 @app.route("/settings", methods=["GET", "POST"])
 def settings_route():
     lang = request.args.get("lang") or request.form.get("lang", "fr")

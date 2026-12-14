@@ -40,6 +40,28 @@ These metrics describe agreement/structure on the supplied dataset. They do
 not establish malware-detection performance. Cluster-to-class majority
 mapping is not a classifier and is not used by the runtime adapter.
 
+## Results on the real dataset (2026-12-14)
+
+Command: `python -m training.pe.train_kmeans --train ... --test ... --k-values 2 3 4 5`
+on the shared grouped split (Python 3.12.3, scikit-learn 1.5.2, seed 42).
+`k` is selected by silhouette on the training split only (selected: k=3).
+
+| Held-out test metric | Value |
+|---|---|
+| Silhouette / Calinski-Harabasz / Davies-Bouldin | 0.408 / 60.1 / 1.963 |
+| Cluster sizes (test) | 1,794 / 4,684 / 55 |
+| External purity | 0.7246 |
+| External ARI / NMI | 0.087 / 0.035 |
+
+**Interpretation.** Always predicting the majority class (legitimate) on this
+test set gives a purity of 4,734 / 6,533 = 0.7246, so the measured purity equals
+the trivial baseline, and ARI/NMI are close to zero. The clusters reflect
+geometric structure in the scaled header features (and one tiny outlier
+cluster), not malware versus legitimate separation. K-Means is therefore kept
+strictly as an exploratory signal: the runtime adapter returns the cluster ID
+with `score=None` and an explicit warning, and no cluster-to-class mapping is
+used or validated.
+
 ## Artifacts
 
 The training command writes:

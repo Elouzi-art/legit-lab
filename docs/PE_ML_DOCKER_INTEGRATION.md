@@ -9,7 +9,7 @@
 - Existing URL model generation and PDF analysis remain in place.
 - The PE application foundation now includes static feature extraction, four adapter classes, a registry, a service, a Flask blueprint and training entry points.
 - The current local manifest honestly marks Decision Tree, Random Forest and K-Means as not trained, and HMM unavailable.
-- The Dockerfile has not yet been changed to package release assets; no reviewed release exists.
+- The Dockerfile runs gunicorn as a non-root user and copies a verified bundle from `docker/pe-artifacts/` only if one has been staged; no reviewed release exists yet, so images currently report PE models as `not_trained`/`unavailable`.
 
 ## 1. Release and versioning strategy
 
@@ -64,9 +64,22 @@ The downloader refuses unset lock values and refuses to overwrite an existing st
 
 The PE endpoint is `POST /analyze/pe`, exposed through a dedicated Flask blueprint. It accepts only `.exe` and `.dll`, enforces the configured request limit, checks the DOS signature, parses PE headers statically and deletes temporary uploads in a `finally` block. It never executes uploaded binaries.
 
-The existing Dockerfile still builds the URL model at image-build time. Do not change that behavior as part of PE work. Once a real PE release exists, a separate reviewed change must stage the pinned bundle, copy it into the runtime image and validate it before model loading. Training data, malware samples, notebooks, caches and secrets must remain outside the image.
+### Current Docker behaviour (Sprint 2)
 
-The new `docker-compose.yml` is a local development configuration with a read-only root filesystem, bounded tmpfs mounts and `no-new-privileges`. Validate compatibility with the existing entrypoint before using it for deployment.
+- Base image `python:3.12-slim`; runtime user `legitlab` (uid 10001); no compilers.
+- The URL phishing model is still generated at **image build time**. Nothing is
+  trained at container start or per request; `entrypoint.sh` only starts
+  gunicorn (`app:app`, 1 worker x 4 threads by default).
+- PE bundle selection: `LEGIT_LAB_PE_BUNDLE_DIR` if set (e.g. a read-only
+  volume); otherwise `/opt/pe-models` if the build staged `docker/pe-artifacts/`;
+  otherwise the in-repo bundle whose manifest marks all models unavailable.
+  The app starts in every case; a bundle with a bad checksum yields `error`
+  statuses and is never deserialized.
+- Health check: `GET /healthz` (no model loading, no external calls).
+- Training data, tests, docs, notebooks, `.env` and `.git` are excluded by
+  `.dockerignore`.
+
+The new `docker-compose.yml` is a local development configuration with a read-only root filesystem, bounded tmpfs mounts and `no-new-privileges`. The tmpfs mounts use uid/gid 10001 so the non-root user can write uploads and temporary PE files.
 
 ## 7. Training responsibilities and model semantics
 

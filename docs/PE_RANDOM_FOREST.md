@@ -56,6 +56,35 @@ Feature importance describes model reliance on this dataset; it is not causal
 evidence or a general malware signature. Random Forest probability estimates
 are not necessarily calibrated.
 
+## Results (held-out test set, regenerated 2026-12-14)
+
+Trained on the shared grouped split under Python 3.12.3 (scikit-learn 1.5.2,
+seed 42). Selected by 3-fold grouped CV on the training split:
+`n_estimators=100`, `min_samples_leaf=2`, `class_weight=None`
+(CV macro-F1 0.9457 +/- 0.0026).
+
+| Metric | Value |
+|---|---|
+| Accuracy | 0.9608 |
+| Macro-F1 | 0.9510 |
+| Malicious class: precision / recall / F1 | 0.9270 / 0.9311 / 0.9290 |
+| Legitimate class: precision / recall / F1 | 0.9738 / 0.9721 / 0.9729 |
+| ROC-AUC (malware as positive class) | 0.9916 |
+| Malware missed rate | 0.0689 (124 of 1,799) |
+| False alarm rate | 0.0279 (132 of 4,734) |
+| Complexity | 100 trees, mean depth 27.5, 175,750 nodes |
+| Artifact size | about 14.1 MB |
+
+Confusion matrix (rows = true, columns = predicted; malicious, legitimate):
+[[1,675, 124], [132, 4,602]].
+
+Reproducibility: retraining under Python 3.12.3 produced a `model.joblib`
+byte-identical (same SHA-256) to the earlier Python 3.13-era artifact, with
+identical held-out metrics. On the same split the Decision Tree reaches
+accuracy 0.9510 / macro-F1 0.9384 (see `PE_DECISION_TREE.md`).
+
+The model's `score` is a malware-probability estimate and is not calibrated.
+
 ## Artifacts
 
 The output directory contains `model.joblib`, `metric.json` and

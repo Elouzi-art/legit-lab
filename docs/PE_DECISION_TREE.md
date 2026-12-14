@@ -43,67 +43,54 @@ Both Decision Tree and Random Forest must consume the same generated
 `training/pe/processed/train.csv` and `test.csv`. The split manifest records
 class counts, duplicate handling, feature overlap and SHA-256 hashes.
 
-The metrics below were produced using the earlier stratified random split.
-They are retained as historical evidence only and **must not be compared with
-Random Forest results or presented as results on the current shared split**.
-Retrain M1 on the current shared split and replace this section with newly
-verified held-out metrics before declaring M1 evaluation complete.
+The metrics below were regenerated on 2026-12-14 on this shared split under
+Python 3.12.3 (scikit-learn 1.5.2) and replace the earlier random-split metrics.
 
 Hyperparameter tuning remains restricted to the training split; the held-out
 test split is used once for final evaluation.
 
 Search grid: `max_depth` in {4, 6, 8, 12, 16, 24}, `min_samples_leaf` in
-{1, 5, 20}, `class_weight` in {None, balanced}. Seed 42 everywhere.
+{1, 5, 20}, `class_weight` in {None, balanced}; 5-fold CV macro-F1 on the
+training split only. Seed 42.
 
-Selected: `max_depth=16`, `min_samples_leaf=5`, `class_weight=None`
-(cross-validation macro-F1 0.9302). The fitted tree has 696 leaves.
+Selected: `max_depth=12`, `min_samples_leaf=1`, `class_weight=None`
+(cross-validation macro-F1 0.9322 +/- 0.0028). The fitted tree has 497 leaves.
+Deeper trees fit the training data more closely (train macro-F1 0.982 at depth
+16, 0.997 at depth 24) without improving cross-validated macro-F1.
 
-## Results (held-out test set)
+## Results (held-out test set: 6,533 rows, 1,799 malicious / 4,734 legitimate)
 
 | Metric | Value |
 |---|---|
-| Accuracy | 0.9405 |
-| Macro precision / recall / F1 | 0.9270 / 0.9209 / 0.9239 |
-| ROC-AUC (legitimate as positive class) | 0.9642 |
-| Malicious class: precision / recall / F1 | 0.8984 / 0.8785 / 0.8883 |
-| Legitimate class: precision / recall / F1 | 0.9555 / 0.9633 / 0.9594 |
-| Malware missed rate | 0.1215 (214 of 1,761) |
-| False alarm rate | 0.0367 (175 of 4,773) |
-| Train macro-F1 (diagnostic only) | 0.9568 |
+| Accuracy | 0.9510 |
+| Macro precision / recall / F1 | 0.9404 / 0.9364 / 0.9384 |
+| ROC-AUC (legitimate as positive class) | 0.9646 |
+| Malicious class: precision / recall / F1 | 0.9171 / 0.9038 / 0.9104 |
+| Legitimate class: precision / recall / F1 | 0.9637 / 0.9689 / 0.9663 |
+| Malware missed rate | 0.0962 (173 of 1,799) |
+| False alarm rate | 0.0311 (147 of 4,734) |
+| Train macro-F1 (diagnostic only) | 0.9585 |
 
 Confusion matrix (rows = true class, columns = predicted):
 
 |  | Predicted malicious | Predicted legitimate |
 |---|---|---|
-| True malicious | 1,547 | 214 |
-| True legitimate | 175 | 4,598 |
+| True malicious | 1,626 | 173 |
+| True legitimate | 147 | 4,587 |
 
-For context, always answering "legitimate" gives 73% accuracy on this test set.
-The gap between train and test macro-F1 is about 0.03, which is moderate.
+Always answering "legitimate" gives 72.5% accuracy on this test set. The gap
+between train and test macro-F1 is about 0.02.
+
+These numbers describe only the eight-feature Chapter 04 dataset after exact
+de-duplication (which changes the class balance from about 70% malicious in the
+raw file to about 27%). They are not evidence of performance on current
+real-world malware.
 
 ## Error analysis
 
-**Missed malware (214).** This is the most serious error type.
-
-- Only 5 of the 214 share their exact feature vector with a legitimate training
-  row, so label conflicts explain very little of it.
-- 174 of the 214 (81%) have `SizeOfStackReserve = 1,048,576`. That value is
-  common among malicious samples (1,557 of 1,761) but also among legitimate
-  ones (1,606 of 4,773), so it does not separate the classes on its own.
-- Compared with correctly detected malware, missed samples have a much smaller
-  median `ResourceSize` (1,306 versus 9,640, close to the legitimate median of
-  1,104) and a higher median `DllCharacteristics` (1,024 versus 0).
-- On average they end in leaves that are 82% legitimate; 40% end in leaves that
-  are at least 90% legitimate. They look like legitimate files in these eight
-  features.
-
-**False alarms (175).** Only 4 share an exact feature vector with a malicious
-training row.
-
-**Duplicate contamination.** No identical row appears in both splits. 14 test
-rows share a feature vector with a training row but carry the opposite label.
-Across the deduplicated data, 44 feature vectors carry both labels, which caps
-the achievable accuracy with these eight features.
+The detailed missed-malware / false-alarm analysis in earlier revisions was
+computed on the superseded random split and has been removed. It has not been
+recomputed on the shared split.
 
 ## Interpretability
 

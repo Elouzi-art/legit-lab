@@ -27,7 +27,14 @@ _service = None
 def _get_service():
     global _service
     if _service is None:
-        bundle = Path(current_app.root_path) / "ml" / "pe" / "artifacts"
+        # Optional trusted location (e.g. a read-only volume) for a verified
+        # release bundle; defaults to the in-repo, truthfully "not trained" bundle.
+        override = os.environ.get("LEGIT_LAB_PE_BUNDLE_DIR", "").strip()
+        bundle = (
+            Path(override)
+            if override
+            else Path(current_app.root_path) / "ml" / "pe" / "artifacts"
+        )
         _service = PEAnalysisService(bundle)
     return _service
 

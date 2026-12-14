@@ -146,7 +146,7 @@ def compare_hyperparameters(
             groups=groups,
             cv=splitter,
             scoring="f1_macro",
-            n_jobs=-1,
+            n_jobs=1,
         )
         results.append(
             {
