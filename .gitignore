@@ -39,3 +39,8 @@ training/pe/processed/
 
 # Generated PE training artifacts (local only)
 training/pe/artifacts/
+
+
+
+#md
+run.md
