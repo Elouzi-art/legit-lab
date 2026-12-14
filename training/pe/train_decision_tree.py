@@ -41,7 +41,7 @@ from sklearn.metrics import (
     precision_recall_fscore_support,
     roc_auc_score,
 )
-from sklearn.model_selection import GridSearchCV, StratifiedKFold
+from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold
 from sklearn.tree import DecisionTreeClassifier, export_text
 
 from app.ml.pe.feature_schema import (
@@ -64,8 +64,8 @@ CLASS_NAMES = {MALICIOUS_LABEL: "malicious", LEGITIMATE_LABEL: "legitimate"}
 
 LIMITATIONS = [
     "Labels come from the Packt Chapter 04 CSV; its labelling process is not documented here.",
-    "The split is random, not grouped by sample family or time: related samples may appear "
-    "on both sides, which can make held-out scores optimistic.",
+    "Identical feature vectors are grouped during splitting and cross-validation; "
+    "this does not guarantee separation by malware family or collection time.",
     "Only eight PE header features are used; this is a baseline, not a production detector.",
     "A single tree gives coarse probabilities (leaf class fractions); ROC-AUC is indicative.",
     "Scores describe this dataset only and do not establish real-world performance.",
@@ -152,18 +152,39 @@ def check_leakage(train: pd.DataFrame, test: pd.DataFrame) -> tuple[int, int]:
     return identical, shared
 
 
+def _feature_groups(features: pd.DataFrame) -> np.ndarray:
+    """Keep identical feature vectors together during cross-validation."""
+    return features.groupby(list(FEATURE_COLUMNS), sort=True).ngroup().to_numpy()
+
+
 def tune_and_fit(train: pd.DataFrame, seed: int, param_grid: dict) -> GridSearchCV:
-    """Pick hyperparameters by cross-validation on the training data only."""
+    """Pick hyperparameters by grouped cross-validation on training data only."""
+    features = train[list(FEATURE_COLUMNS)]
+    groups = _feature_groups(features)
+    if len(np.unique(groups)) < CV_FOLDS:
+        raise TrainingDataError(
+            "Not enough distinct feature groups for grouped cross-validation"
+        )
+
+    splitter = StratifiedGroupKFold(
+        n_splits=CV_FOLDS,
+        shuffle=True,
+        random_state=seed,
+    )
     search = GridSearchCV(
         DecisionTreeClassifier(random_state=seed),
         param_grid,
         scoring="f1_macro",
-        cv=StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=seed),
+        cv=splitter,
         return_train_score=True,
         refit=True,
         n_jobs=1,
     )
-    search.fit(train[list(FEATURE_COLUMNS)].to_numpy(), train[LABEL_COLUMN].to_numpy())
+    search.fit(
+        features.to_numpy(dtype=float),
+        train[LABEL_COLUMN].to_numpy(dtype=int),
+        groups=groups,
+    )
     return search
 
 
