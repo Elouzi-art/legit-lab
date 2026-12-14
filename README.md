@@ -14,6 +14,7 @@ Analyze suspicious URLs, PDF documents and Windows executables (<code>.exe</code
 <a href="#docker-image-with-the-pe-ml-models">Image with ML</a> ·
 <a href="#pe-analysis-and-machine-learning">PE &amp; ML</a> ·
 <a href="#development-setup-python-312">Dev setup</a> ·
+<a href="#contributor-workflow">Contributor workflow</a> ·
 <a href="docs/README.md">Documentation</a> ·
 <a href="PROJECT_STATUS.md">Project status</a> ·
 <a href="../../issues">Report a bug</a>
@@ -219,12 +220,232 @@ For the full documentation map and direct links, see [Documentation index](docs/
 - [ ] Documented REST API (a future item, not currently offered)
 - [ ] Validated real-world URL dataset
 
-## Contributing
+## Contributor workflow
 
-1. Fork and create a branch from `develop`.
-2. Set up Python 3.12 ([above](#development-setup-python-312)) and run `python -m pytest -q`.
-3. Keep datasets, malware samples, model files and secrets out of Git.
-4. Open a pull request into `develop` describing the change and how you tested it. See [CONTRIBUTING.md](CONTRIBUTING.md).
+This section describes the recommended workflow for contributors working from a fork. The shared integration branch is `develop`; do not push feature work directly to it.
+
+### 1. Clone the repository
+
+If you only want to use the project:
+
+```bash
+git clone https://github.com/Elouzi-art/legit-lab.git
+cd legit-lab
+```
+
+If you plan to contribute, first click **Fork** on GitHub, then clone your own fork (replace `YOUR_GITHUB_USERNAME`):
+
+```bash
+git clone https://github.com/YOUR_GITHUB_USERNAME/legit-lab.git
+cd legit-lab
+
+# Register the official repository as upstream
+git remote add upstream https://github.com/Elouzi-art/legit-lab.git
+git remote -v
+```
+
+### 2. Synchronize your local repository
+
+Before starting work, retrieve the latest changes from the official `develop` branch:
+
+```bash
+git fetch upstream
+git switch develop
+git pull --ff-only upstream develop
+git push origin develop
+```
+
+If your local clone does not have a `develop` branch yet:
+
+```bash
+git fetch upstream
+git switch --track -c develop upstream/develop
+git push -u origin develop
+```
+
+### 3. Create a feature branch
+
+Create one branch per task; do not work directly on `develop`:
+
+```bash
+git switch develop
+git pull --ff-only upstream develop
+git switch -c feature/short-description
+```
+
+Examples: `feature/pdf-report`, `fix/url-validation`, `docs/contributor-guide`.
+
+### 4. Install dependencies and run tests
+
+Use Python 3.12:
+
+```bash
+uv venv --python 3.12 .venv
+source .venv/bin/activate
+uv pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest -q
+```
+
+Before committing, inspect the changes:
+
+```bash
+git status
+git diff --check
+git diff
+```
+
+Keep datasets, malware samples, generated model bundles, `.env`, credentials and other secrets out of Git.
+
+### 5. Commit, push and open a pull request
+
+```bash
+git add <files-you-changed>
+git commit -m "type: describe your change"
+git push -u origin feature/short-description
+```
+
+Then open a Pull Request on GitHub:
+- **Base repository:** `Elouzi-art/legit-lab`
+- **Base branch:** `develop`
+- **Head repository:** your fork
+- **Compare branch:** `feature/short-description`
+
+Describe the purpose, relevant issue, tests executed and any known limitations. Do not merge your own change unless the maintainers have authorized it.
+
+## Docker lifecycle for contributors
+
+Docker commands below are run from the repository root. The examples use the image name `legit-lab:development` and container name `legit-lab`.
+
+### Build the image
+
+```bash
+docker build -t legit-lab:development .
+```
+
+### Start the container
+
+Basic local run:
+
+```bash
+docker run -d --name legit-lab -p 5000:5000 legit-lab:development
+```
+
+Or use the hardened Compose configuration (read-only root filesystem, restricted temporary directories and `no-new-privileges`):
+
+```bash
+docker compose up -d --build
+```
+
+Open <http://localhost:5000>.
+
+### Check status and health
+
+```bash
+docker ps
+docker ps -a
+docker inspect --format='{{.State.Health.Status}}' legit-lab
+curl -f http://localhost:5000/healthz
+```
+
+With Compose:
+
+```bash
+docker compose ps
+docker compose logs -f
+```
+
+### View logs
+
+```bash
+docker logs -f legit-lab
+```
+
+Press `Ctrl+C` to stop following the logs; this does **not** stop the container.
+
+### Stop, restart and start again
+
+```bash
+docker stop legit-lab       # graceful stop
+docker start legit-lab      # start an existing stopped container
+docker restart legit-lab    # restart it
+```
+
+With Compose:
+
+```bash
+docker compose stop
+docker compose start
+docker compose restart
+```
+
+### Stop and remove the container
+
+```bash
+docker stop legit-lab
+docker rm legit-lab
+```
+
+Or remove it directly, including when it is running:
+
+```bash
+docker rm -f legit-lab
+```
+
+With Compose, stop and remove the project containers and network:
+
+```bash
+docker compose down
+```
+
+### Rebuild after pulling code changes
+
+A Git pull updates your source files; it does not update an image that has already been built. Rebuild and recreate the container:
+
+```bash
+git pull --ff-only upstream develop
+docker compose up -d --build
+```
+
+For the basic `docker run` workflow:
+
+```bash
+docker build -t legit-lab:development .
+docker rm -f legit-lab 2>/dev/null || true
+docker run -d --name legit-lab -p 5000:5000 legit-lab:development
+```
+
+### Optional environment file
+
+If you need external API integrations, create a local environment file:
+
+```bash
+cp .env.example .env
+# Edit .env and add only the API keys you intend to use.
+```
+
+Compose reads `.env` when it exists. For `docker run`, pass it explicitly:
+
+```bash
+docker run -d --name legit-lab -p 5000:5000 --env-file .env legit-lab:development
+```
+
+Never commit `.env`, publish its contents, or include API keys in a Docker image.
+
+### Clean up unused Docker resources
+
+Inspect disk usage first:
+
+```bash
+docker system df
+```
+
+Remove only the project image when it is no longer needed:
+
+```bash
+docker image rm legit-lab:development
+```
+
+Avoid `docker system prune -a --volumes` on a shared development machine: it can remove unrelated images, containers, caches and volumes.
 
 ---
 
