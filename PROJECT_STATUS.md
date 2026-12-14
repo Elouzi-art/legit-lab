@@ -1,6 +1,6 @@
 # Legit-Lab — Project status
 
-Last verified: 2026-12-14 · Branch: `feature/sprint-2-completion` · Target: `develop` · PR: #15 (draft, not merged)
+Last verified: 2026-12-14 · Branch: `feature/sprint-2-completion` · Target: `develop` · PR #15: merged into `develop` (follow-up changes: new PR)
 
 Legend: **Implemented** = code exists · **Tested** = automated tests pass ·
 **Validated** = run against the real dataset / real process · **Released** = published.
