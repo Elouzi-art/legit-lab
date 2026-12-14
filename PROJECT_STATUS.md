@@ -65,13 +65,16 @@ Files: `Dockerfile` (python:3.12-slim, non-root uid 10001, gunicorn, `/healthz` 
 - Logs show only gunicorn startup; no training at start.
 - `/app` contains no `.env`, tests, docs, training data or PE datasets (only the URL model files generated at build time, as before).
 - `POST /analyze/pe` in the container: invalid MZ -> 400, `.txt` -> 415, missing field -> 400; homepage -> 200.
-- Not done: image vulnerability scan; read-only root filesystem run via `docker compose up`; a ready PE model bundle inside the container (none released).
+- ML image: bundle built with `scripts/build_pe_bundle.py` from models retrained under Python 3.12.16; `legit-lab:sprint-2-ml` (557 MB) loads decision_tree, random_forest and kmeans as `ready` (hmm `unavailable`) from `/opt/pe-models`. Random Forest score on the synthetic test PE matches the independent run (0.38365733...).
+- Tampered bundle (1 byte appended, mounted via `LEGIT_LAB_PE_BUNDLE_DIR`): all four models report `error`, HTTP 200, no crash, no joblib load.
+- `docker compose up -d --build` (read-only root filesystem, no-new-privileges): healthy, `/healthz` 200, `/analyze/pe` 200, write to `/app` refused.
+- Not done: image vulnerability scan; the local bundle (`0.0.0-local`) is not a published release.
 
 Run: `docker run -d --name legit-lab -p 5000:5000 --env-file .env legit-lab:sprint-2`.
 
 ## Remaining issues
 
-1. Image vulnerability scan and `docker compose up` (read-only root filesystem) not yet validated.
+1. Image vulnerability scan not yet done.
 2. O2: no enforceable per-request wall-clock timeout for PE parsing (size, signature and cleanup are enforced and tested). Needs an isolated worker/process.
 3. No PE model release exists; `docker/pe-models.lock` is `UNSET`. Models are deliberately not published or committed. A release needs approval, dataset-license review and an independent evaluation on external PE samples.
 4. CI has not been run on these changes; no vulnerability scan of the image.
