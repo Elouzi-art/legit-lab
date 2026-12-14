@@ -81,3 +81,19 @@ Run: `docker run -d --name legit-lab -p 5000:5000 --env-file .env legit-lab:spri
 5. Uncommitted work: all changes (including earlier K-Means/RF work) are in the working tree, not committed or pushed.
 6. The shared ZIP contained a populated `.env` (git-ignored, not tracked) and a 3.13 `.venv`; rotate those API keys if the archive was shared.
 7. `/analyze/pe` has no rate limiting (architecture doc requires it before public exposure).
+
+
+## Documentation organization
+
+Documentation navigation has been consolidated without changing application or runtime files:
+
+- `docs/architecture/`: architecture and project contract.
+- `docs/datasets/`: Chapter 04 audit, dataset and static import-sequence notes.
+- `docs/models/`: Decision Tree, Random Forest, K-Means and HMM notes.
+- `docs/deployment/`: Docker and PE model bundle integration.
+- `docs/reports/`: sprint completion report.
+- `docs/project-management/`: product backlog.
+- `docs/user-guide/`: retained historical installation guide.
+- `setup/jira/`: Jira planning and AI execution guides; legacy Sprint 1 guide archived.
+
+The repository root README now contains the hierarchy and links to the documentation index. This organization-only change does not imply that tests or Docker were rerun.

@@ -37,4 +37,4 @@ Suggested local destination (keep out of runtime Docker images):
 6. Do not treat K-Means cluster IDs as malware probabilities.
 7. Do not copy notebook outputs or reported accuracy as validated Legit-Lab model performance.
 
-See [the PE/ML/Docker integration plan](../../docs/PE_ML_DOCKER_INTEGRATION.md).
+See [the PE/ML/Docker integration plan](../../docs/deployment/PE_ML_DOCKER_INTEGRATION.md).

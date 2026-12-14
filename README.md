@@ -14,6 +14,7 @@ Analyze suspicious URLs, PDF documents and Windows executables (<code>.exe</code
 <a href="#docker-image-with-the-pe-ml-models">Image with ML</a> ·
 <a href="#pe-analysis-and-machine-learning">PE &amp; ML</a> ·
 <a href="#development-setup-python-312">Dev setup</a> ·
+<a href="docs/README.md">Documentation</a> ·
 <a href="PROJECT_STATUS.md">Project status</a> ·
 <a href="../../issues">Report a bug</a>
 </p>
@@ -147,7 +148,7 @@ Held-out test set, 6,533 rows (always answering "legitimate" scores 72.5 %). Ran
 
 **Model states** (per model in the JSON): `ready`, `not_trained`, `unavailable`, `error`. Training never happens at startup or during a request, and no model is ever silently replaced by another.
 
-More detail: [architecture](docs/PE_ANALYSIS_ARCHITECTURE.md) · [Decision Tree](docs/PE_DECISION_TREE.md) · [Random Forest](docs/PE_RANDOM_FOREST.md) · [K-Means](docs/PE_KMEANS.md) · [HMM feasibility](docs/PE_HMM_FEASIBILITY.md) · [Docker & bundles](docs/PE_ML_DOCKER_INTEGRATION.md) · [dataset](docs/PE_DATASET.md).
+More detail: [architecture](docs/architecture/PE_ANALYSIS_ARCHITECTURE.md) · [Decision Tree](docs/models/PE_DECISION_TREE.md) · [Random Forest](docs/models/PE_RANDOM_FOREST.md) · [K-Means](docs/models/PE_KMEANS.md) · [HMM feasibility](docs/models/PE_HMM_FEASIBILITY.md) · [Docker & bundles](docs/deployment/PE_ML_DOCKER_INTEGRATION.md) · [dataset](docs/datasets/PE_DATASET.md).
 
 ## Development setup (Python 3.12)
 
@@ -164,17 +165,35 @@ Without uv: `python3.12 -m venv .venv && source .venv/bin/activate && pip instal
 
 ## Project layout
 
+The repository is organized by responsibility. The application and runtime paths remain unchanged; this is the navigation map for the existing tree.
+
+```text
+legit-lab/
+├── app/                     Flask application (URL, PDF and PE)
+│   ├── routes/               HTTP routes
+│   ├── services/             Analysis services
+│   └── ml/pe/                 PE features, adapters and model registry
+├── training/pe/              Offline dataset preparation and model training
+├── scripts/                  Model bundle and maintenance scripts
+├── tests/                    Unit, regression and integration tests
+├── references/Chapter04/     Original educational source material
+├── docker/                   Model bundle pin and local bundle location
+├── setup/jira/               Jira planning, sprint guides and execution notes
+├── docs/
+│   ├── architecture/         System architecture and technical contract
+│   ├── datasets/             Dataset audit and feature-sequence notes
+│   ├── models/                Decision Tree, Random Forest, K-Means and HMM
+│   ├── deployment/            Docker and model-bundle integration
+│   ├── reports/               Sprint and verification reports
+│   ├── project-management/   Product backlog and planning references
+│   └── user-guide/            Historical user guide
+├── README.md                 Project entry point and quick start
+├── PROJECT_STATUS.md         Verified implementation status and known issues
+├── CONTRIBUTING.md           Contribution workflow
+└── CODE_OF_CONDUCT.md        Community standards
 ```
-app/                Flask app (URL/PDF modules, templates) — also the image's /app
-  routes/pe.py      POST /analyze/pe
-  services/         PE analysis service
-  ml/pe/            feature extractor, schema, adapters, registry, bundle validation
-training/pe/        offline training & evaluation scripts (never run by the app)
-scripts/            fetch_pe_models.py (pinned release) · build_pe_bundle.py (local bundle)
-docker/             pe-models.lock (release pin) · pe-artifacts/ (local bundle, git-ignored)
-tests/              171 tests (PE, legacy URL/PDF regression, Flask integration)
-docs/               architecture, per-model reports, Docker integration
-```
+
+For the full documentation map and direct links, see [Documentation index](docs/README.md). Jira planning material is indexed in [setup/jira](setup/jira/README.md).
 
 ## Security and privacy
 
