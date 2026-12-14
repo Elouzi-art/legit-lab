@@ -78,3 +78,15 @@ Run: `docker run -d --name legit-lab -p 5000:5000 --env-file .env legit-lab:spri
 5. Uncommitted work: all changes (including earlier K-Means/RF work) are in the working tree, not committed or pushed.
 6. The shared ZIP contained a populated `.env` (git-ignored, not tracked) and a 3.13 `.venv`; rotate those API keys if the archive was shared.
 7. `/analyze/pe` has no rate limiting (architecture doc requires it before public exposure).
+
+
+## Repository organization — documentation cleanup
+
+A separate branch, `chore/project-structure-cleanup`, is used for this documentation-only reorganization. The open Sprint 2 follow-up PR #16 and its source branch are left untouched.
+
+- Technical documentation is grouped under `docs/architecture/`, `docs/datasets/`, `docs/models/`, `docs/deployment/` and `docs/reports/`.
+- `docs/README.md` is the documentation index.
+- The historical installation guide is retained under `docs/user-guide/LEGACY_INSTALL_GUIDE.md`; the root README is the current entry point.
+- Jira planning and AI execution references are grouped under `setup/jira/`; the older Sprint 1 guide is archived, not deleted.
+- Application, training, scripts, tests, Docker paths and Python imports are intentionally unchanged.
+- The test and Docker results above are the Sprint 2 verification results; they have not been rerun on this documentation-cleanup branch.

@@ -1,3 +1,5 @@
+<!-- Archived historical execution guide. The current Sprint 1 guidance is setup/jira/SPRINT_1_AI.md. Kept to preserve planning history. -->
+
 # Sprint 1 — AI execution guide for Jira
 
 > Operational instructions for an AI assistant connected to the **existing** Legit-Lab Jira site. This file is a procedure, not evidence that a sprint has already been created.

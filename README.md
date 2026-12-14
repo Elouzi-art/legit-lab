@@ -147,7 +147,7 @@ Held-out test set, 6,533 rows (always answering "legitimate" scores 72.5 %). Ran
 
 **Model states** (per model in the JSON): `ready`, `not_trained`, `unavailable`, `error`. Training never happens at startup or during a request, and no model is ever silently replaced by another.
 
-More detail: [architecture](docs/PE_ANALYSIS_ARCHITECTURE.md) · [Decision Tree](docs/PE_DECISION_TREE.md) · [Random Forest](docs/PE_RANDOM_FOREST.md) · [K-Means](docs/PE_KMEANS.md) · [HMM feasibility](docs/PE_HMM_FEASIBILITY.md) · [Docker & bundles](docs/PE_ML_DOCKER_INTEGRATION.md) · [dataset](docs/PE_DATASET.md).
+More detail: [architecture](docs/architecture/PE_ANALYSIS_ARCHITECTURE.md) · [Decision Tree](docs/models/PE_DECISION_TREE.md) · [Random Forest](docs/models/PE_RANDOM_FOREST.md) · [K-Means](docs/models/PE_KMEANS.md) · [HMM feasibility](docs/models/PE_HMM_FEASIBILITY.md) · [Docker & bundles](docs/deployment/PE_ML_DOCKER_INTEGRATION.md) · [dataset](docs/datasets/PE_DATASET.md).
 
 ## Development setup (Python 3.12)
 
@@ -173,8 +173,11 @@ training/pe/        offline training & evaluation scripts (never run by the app)
 scripts/            fetch_pe_models.py (pinned release) · build_pe_bundle.py (local bundle)
 docker/             pe-models.lock (release pin) · pe-artifacts/ (local bundle, git-ignored)
 tests/              171 tests (PE, legacy URL/PDF regression, Flask integration)
-docs/               architecture, per-model reports, Docker integration
+docs/               architecture/, datasets/, models/, deployment/, reports/, user-guide/
+setup/jira/         Jira planning package, AI execution guide and sprint references
 ```
+
+Documentation index: [docs/README.md](docs/README.md) · Jira planning: [setup/jira/README.md](setup/jira/README.md).
 
 ## Security and privacy
 
