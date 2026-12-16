@@ -11,6 +11,8 @@ import uuid
 from flask import Flask, render_template, request, redirect, url_for
 from werkzeug.utils import secure_filename
 
+from concurrent.futures import ThreadPoolExecutor
+
 import pdf_analysis
 import url_analysis
 import api_clients
@@ -107,9 +109,18 @@ def analyze_url_route():
     if not target_url.lower().startswith(("http://", "https://")):
         target_url = "http://" + target_url
     static_result = url_analysis.analyze_url(target_url)
-    vt_result = api_clients.virustotal_url(target_url, api_key=settings_store.get_key("VT_API_KEY"))
-    urlhaus_result = api_clients.urlhaus_url(target_url, api_key=settings_store.get_key("URLHAUS_AUTH_KEY"))
-    gsb_result = api_clients.safe_browsing_url(target_url, api_key=settings_store.get_key("GSB_API_KEY"))
+    # Independent reputation lookups run concurrently: total wait = slowest one,
+    # not the sum. Keys are read here (request context), not inside the threads.
+    vt_key = settings_store.get_key("VT_API_KEY")
+    urlhaus_key = settings_store.get_key("URLHAUS_AUTH_KEY")
+    gsb_key = settings_store.get_key("GSB_API_KEY")
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        vt_future = pool.submit(api_clients.virustotal_url, target_url, api_key=vt_key)
+        urlhaus_future = pool.submit(api_clients.urlhaus_url, target_url, api_key=urlhaus_key)
+        gsb_future = pool.submit(api_clients.safe_browsing_url, target_url, api_key=gsb_key)
+        vt_result = vt_future.result()
+        urlhaus_result = urlhaus_future.result()
+        gsb_result = gsb_future.result()
     ml_result = ml_model.predict_url(target_url)
     final_verdict = combine_verdict(static_result["verdict"], _vt_url_verdict(vt_result),
         "malicious" if urlhaus_result.get("found") else None,
