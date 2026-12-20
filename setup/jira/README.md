@@ -40,3 +40,9 @@ This folder is the planning source for configuring the existing Jira project. It
 - PE processing is static only. Uploaded executables and DLLs must never be run.
 - Existing URL and PDF analysis behavior must remain unchanged.
 - Dates in this package are relative sprint numbers, not confirmed calendar dates.
+
+## AI execution guides
+
+- [Backlog AI execution guide](AI_BACKLOG_EXECUTION.md) — procedure for safe reconciliation with the existing Jira project.
+- [Sprint 1](SPRINT_1_AI.md), [Sprint 2](SPRINT_2_AI.md), [Sprint 3](SPRINT_3_AI.md) and [Sprint 4](SPRINT_4_AI.md) — sprint-specific execution guidance.
+- [Archived Sprint 1 guide](archive/SPRINT_1_AI_LEGACY.md) — historical copy retained for traceability; use the current Sprint 1 guide above.

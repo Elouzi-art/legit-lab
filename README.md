@@ -219,7 +219,7 @@ Limits and answers: only `.exe`/`.dll` (HTTP 415 otherwise), 20 MiB maximum (413
 - **The HMM stays unavailable by design**: it needs ordered API-call sequences and the dataset is tabular. Nothing is fabricated.
 - Training never runs at startup or during a request.
 
-Details: [architecture](docs/PE_ANALYSIS_ARCHITECTURE.md) · [Decision Tree](docs/PE_DECISION_TREE.md) · [Random Forest](docs/PE_RANDOM_FOREST.md) · [K-Means](docs/PE_KMEANS.md) · [HMM feasibility](docs/PE_HMM_FEASIBILITY.md) · [dataset](docs/PE_DATASET.md) · [Docker & bundles](docs/PE_ML_DOCKER_INTEGRATION.md).
+Details: [architecture](docs/architecture/PE_ANALYSIS_ARCHITECTURE.md) · [Decision Tree](docs/models/PE_DECISION_TREE.md) · [Random Forest](docs/models/PE_RANDOM_FOREST.md) · [K-Means](docs/models/PE_KMEANS.md) · [HMM feasibility](docs/models/PE_HMM_FEASIBILITY.md) · [dataset](docs/datasets/PE_DATASET.md) · [Docker & bundles](docs/deployment/PE_ML_DOCKER_INTEGRATION.md).
 
 ---
 
@@ -239,7 +239,7 @@ All variables are optional.
 | `PORT`, `WEB_CONCURRENCY`, `GUNICORN_THREADS`, `GUNICORN_TIMEOUT` | server port, workers, threads, timeout (s) | `5000`, `1`, `4`, `60` |
 | `FLASK_SECRET_KEY` | session secret (set it if you raise workers above 1) | random per process |
 
-The free sources, what is sent to each, their licenses and how the verdict is built: [docs/THREAT_INTEL_SOURCES.md](docs/THREAT_INTEL_SOURCES.md). Check which sources answer from **your** network (needs the Python environment):
+The free sources, what is sent to each, their licenses and how the verdict is built: [docs/THREAT_INTEL_SOURCES.md](docs/architecture/THREAT_INTEL_SOURCES.md). Check which sources answer from **your** network (needs the Python environment):
 
 ```bash
 python scripts/check_intel_sources.py
@@ -280,7 +280,7 @@ python app/app.py                                      # dev server on http://lo
 
 Without uv: `python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt -r requirements-dev.txt`.
 
-**Front-end.** The CSS is precompiled; the image needs no Node.js. After editing templates or design tokens, rebuild with `cd frontend && npm ci && npm run build` and commit `app/static/css/app.css` ([docs/FRONTEND.md](docs/FRONTEND.md)).
+**Front-end.** The CSS is precompiled; the image needs no Node.js. After editing templates or design tokens, rebuild with `cd frontend && npm ci && npm run build` and commit `app/static/css/app.css` ([docs/FRONTEND.md](docs/architecture/FRONTEND.md)).
 
 **Continuous integration:** `CI` (compilation and `tests/pe`) runs on pull requests to `develop` and on pushes to `develop`, `feature/**` and `docs/**`; `Full tests` runs the whole suite on pushes to `main` and `develop` and on pull requests. Still run `python -m pytest -q` before pushing.
 
@@ -315,7 +315,7 @@ docs/               architecture, per-model reports, sources, front-end
 
 - The URL model is trained on a **synthetic** rule-generated dataset; treat its output as experimental.
 - No PE model release is published; there is no request timeout enforced inside PE parsing; no rate limiting.
-- The reputation sources were tested with simulated responses. Run `scripts/check_intel_sources.py` to confirm each one from your network; some endpoints could not be re-verified against provider documentation ([details](docs/THREAT_INTEL_SOURCES.md)).
+- The reputation sources were tested with simulated responses. Run `scripts/check_intel_sources.py` to confirm each one from your network; some endpoints could not be re-verified against provider documentation ([details](docs/architecture/THREAT_INTEL_SOURCES.md)).
 - No image vulnerability scan has been done. Current verified state: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 - The older image on Docker Hub (`elouzi09/legit-lab`) predates the PE module; build from source to get the current version.
 

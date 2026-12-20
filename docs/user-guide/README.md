@@ -1,0 +1,1 @@
+- [Contributor setup and Docker lifecycle guide](CONTRIBUTOR_AND_DOCKER_GUIDE.md)

@@ -1,3 +1,5 @@
+<!-- Historical execution guide retained for traceability. Use ../SPRINT_1_AI.md for the current Sprint 1 process. -->
+
 # Sprint 1 — AI execution guide for Jira
 
 > Operational instructions for an AI assistant connected to the **existing** Legit-Lab Jira site. This file is a procedure, not evidence that a sprint has already been created.

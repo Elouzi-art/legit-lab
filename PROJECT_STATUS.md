@@ -98,3 +98,18 @@ Run: `docker run -d --name legit-lab -p 5000:5000 --env-file .env legit-lab:spri
 - Not carried over from the design mockup (no engine behind them): YARA rules, MITRE ATT&CK, "48/72 engines".
 
 Remaining: run `python scripts/check_intel_sources.py` from the target network and fix any source that errors; ThreatFox, OTX, AbuseIPDB, urlscan.io and RDAP parsing were written from API knowledge and not re-checked against current documentation; review the UI in a browser (desktop, mobile, Arabic RTL, light theme); rebuild and re-test the Docker image; no CSRF protection on forms and no rate limiting (keep the app on a trusted network).
+
+## Documentation organization
+
+Documentation navigation has been consolidated without changing application or runtime files:
+
+- `docs/architecture/`: architecture and project contract.
+- `docs/datasets/`: Chapter 04 audit, dataset and static import-sequence notes.
+- `docs/models/`: Decision Tree, Random Forest, K-Means and HMM notes.
+- `docs/deployment/`: Docker and PE model bundle integration.
+- `docs/reports/`: sprint completion report.
+- `docs/project-management/`: product backlog.
+- `docs/user-guide/`: retained historical installation guide.
+- `setup/jira/`: Jira planning and AI execution guides; legacy Sprint 1 guide archived.
+
+The repository root README now contains the hierarchy and links to the documentation index. This organization-only change does not imply that tests or Docker were rerun.

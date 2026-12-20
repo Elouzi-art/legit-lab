@@ -220,7 +220,7 @@ Run the same checks locally before opening a PR:
 - [Sprint plan](setup/jira/SPRINT_PLAN.md)
 - [Team and roles](setup/jira/TEAM_AND_ROLES.md)
 - [Definition of Ready / Done](setup/jira/DEFINITION_OF_DONE.md)
-- [PE architecture](docs/PE_ANALYSIS_ARCHITECTURE.md)
-- [PE and Docker integration](docs/PE_ML_DOCKER_INTEGRATION.md)
+- [PE architecture](docs/architecture/PE_ANALYSIS_ARCHITECTURE.md)
+- [PE and Docker integration](docs/deployment/PE_ML_DOCKER_INTEGRATION.md)
 
 Thank you for contributing responsibly to Legit-Lab.
