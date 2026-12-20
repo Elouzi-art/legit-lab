@@ -1,0 +1,111 @@
+{# Shared UI components. Always imported "with context" so that `t` (translations) is available. #}
+{% macro icon(name, cls='') -%}
+<svg class="icon {{ cls }}" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='icons.svg') }}#i-{{ name }}"></use></svg>
+{%- endmacro %}
+
+{# verdict -> full class strings (kept literal so Tailwind can see them) #}
+{% set BADGE = {
+  'malicious': 'bg-error-container text-on-error-container',
+  'suspicious': 'bg-warning-container text-on-warning-container',
+  'legit': 'bg-success-container text-on-success-container',
+  'clean': 'bg-success-container text-on-success-container',
+  'info': 'bg-info-container text-on-info-container',
+  'unknown': 'bg-surface-container-highest text-on-surface-variant',
+} %}
+{% set STROKE = {
+  'malicious': 'stroke-error', 'suspicious': 'stroke-warning', 'legit': 'stroke-success',
+  'clean': 'stroke-success', 'unknown': 'stroke-outline',
+} %}
+{% set TEXT = {
+  'malicious': 'text-error', 'suspicious': 'text-warning', 'legit': 'text-success',
+  'clean': 'text-success', 'unknown': 'text-on-surface-variant',
+} %}
+
+{% macro verdict_label(v) -%}
+{{ t[v] if v in ['legit', 'suspicious', 'malicious'] else (t.ui_clean if v == 'clean' else t.unknown) }}
+{%- endmacro %}
+
+{% macro badge(kind, text) -%}
+<span class="badge {{ BADGE.get(kind, BADGE.unknown) }}" role="status">{{ text }}</span>
+{%- endmacro %}
+
+{% macro verdict_badge(v) -%}
+{{ badge(v, verdict_label(v)) }}
+{%- endmacro %}
+
+{# Circular gauge. value: 0-100 or none (empty ring). #}
+{% macro gauge(value, verdict, caption) -%}
+{% set pct = 0 if value is none else [[value, 0]|max, 100]|min %}
+<div class="relative flex h-24 w-24 shrink-0 items-center justify-center" role="img"
+     aria-label="{{ caption }}: {{ '–' if value is none else (value|round|int) }}">
+  <svg class="h-24 w-24 -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="50" cy="50" r="42" fill="none" stroke-width="8" class="stroke-surface-container-highest"></circle>
+    <circle cx="50" cy="50" r="42" fill="none" stroke-width="8" stroke-linecap="round" stroke-dasharray="263.89"
+            stroke-dashoffset="{{ (263.89 * (1 - pct / 100))|round(2) }}" class="{{ STROKE.get(verdict, STROKE.unknown) }}"></circle>
+  </svg>
+  <div class="absolute inset-0 flex flex-col items-center justify-center">
+    <span class="font-headline text-headline-lg tabular-nums {{ TEXT.get(verdict, TEXT.unknown) }}">{{ '–' if value is none else (value|round|int) }}</span>
+    <span class="text-body-sm text-on-surface-variant">{{ caption }}</span>
+  </div>
+</div>
+{%- endmacro %}
+
+{# One row per provider result (see app/intel). #}
+{% macro intel_table(rows, id='intel') -%}
+<div class="w-full overflow-x-auto rounded-md border border-outline-variant">
+  <table class="w-full border-collapse" id="{{ id }}">
+    <thead class="border-b border-outline-variant bg-surface-container">
+      <tr>
+        <th scope="col" class="th">{{ t.source }}</th>
+        <th scope="col" class="th">{{ t.ui_result }}</th>
+        <th scope="col" class="th">{{ t.detail }}</th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-outline-variant bg-surface-container-low">
+    {% for r in rows %}
+      {% set shown = r.verdict if r.status == 'ok' else ('info' if r.status == 'not_found' else 'unknown') %}
+      <tr class="transition-colors duration-state-change hover:bg-surface-container-high">
+        <td class="td font-title text-title-md">{{ r.label }}</td>
+        <td class="td">
+          {% if r.status == 'ok' %}{{ badge(shown, verdict_label(r.verdict)) }}
+          {% elif r.status == 'not_found' %}{{ badge('info', t.not_listed) }}
+          {% elif r.status == 'error' %}{{ badge('suspicious', t.ui_status_error) }}
+          {% elif r.status == 'skipped' %}{{ badge('unknown', t.ui_status_skipped) }}
+          {% else %}{{ badge('unknown', t.ui_status_disabled) }}{% endif %}
+        </td>
+        <td class="td text-body-sm text-on-surface-variant">
+          {{ r | intel_text(t) }}
+          {% if r.link %}<a href="{{ r.link }}" target="_blank" rel="noopener noreferrer" class="ms-sm inline-flex items-center gap-xs text-primary hover:underline">{{ icon('external-link') }}<span class="sr-only">{{ t.ui_open_source }}</span></a>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{%- endmacro %}
+
+{% macro kv(label, value, mono=false) -%}
+<div class="flex flex-col">
+  <span class="font-label text-label-sm text-on-surface-variant">{{ label }}</span>
+  <span class="{{ 'font-mono text-mono-md' if mono else 'text-body-md' }} text-on-surface tabular-nums break-all">{{ value }}</span>
+</div>
+{%- endmacro %}
+
+{% macro hashbox(label, value) -%}
+<div class="flex items-center gap-sm rounded border border-outline-variant bg-surface-container px-md py-sm">
+  <span class="shrink-0 font-label text-label-sm text-on-surface-variant">{{ label }}</span>
+  <code class="select-all overflow-x-auto font-mono text-mono-sm text-on-surface" dir="ltr">{{ value }}</code>
+  <button type="button" data-copy="{{ value }}" aria-label="{{ t.ui_copy }}" class="btn btn-secondary ms-auto !px-sm !py-xs">{{ icon('copy') }}</button>
+</div>
+{%- endmacro %}
+
+{# Tab strip. tabs = [(id, label), ...] #}
+{% macro tabs(tabs) -%}
+<div role="tablist" aria-label="{{ t.ui_report_sections }}" class="flex items-center gap-xl overflow-x-auto border-b border-outline-variant">
+  {% for tid, label in tabs %}
+  <button type="button" role="tab" id="tab-{{ tid }}" aria-controls="panel-{{ tid }}" aria-selected="{{ 'true' if loop.first else 'false' }}"
+          tabindex="{{ '0' if loop.first else '-1' }}"
+          class="tab-btn whitespace-nowrap border-b-2 border-transparent pb-md font-label text-label-lg text-on-surface-variant transition-colors duration-tab-switch hover:text-on-surface aria-selected:border-primary aria-selected:text-primary">{{ label }}</button>
+  {% endfor %}
+</div>
+{%- endmacro %}

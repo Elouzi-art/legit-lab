@@ -1,61 +1,79 @@
-<!DOCTYPE html>
-<html lang="{{ lang }}" dir="{{ t.dir }}">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ t.settings_title }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-  <div class="wrap">
-    <div class="lang-switch">
-      {% for l in langs %}
-        <a href="{{ url_for('settings_route', lang=l) }}" class="{{ 'active' if l == lang else '' }}">
-          {{ {'fr':'Français','en':'English','ar':'العربية'}[l] }}
-        </a>
+{% extends 'base.html' %}
+{% block title %}{{ t.settings_title }}{% endblock %}
+{% block content %}
+{% set key_labels = {
+  'VT_API_KEY': t.key_vt, 'GSB_API_KEY': t.key_gsb, 'URLHAUS_AUTH_KEY': t.key_urlhaus,
+  'GEMINI_API_KEY': t.key_gemini, 'DEEPSEEK_API_KEY': t.key_deepseek,
+  'HYBRID_ANALYSIS_API_KEY': 'Hybrid Analysis', 'OTX_API_KEY': 'AlienVault OTX',
+  'ABUSEIPDB_API_KEY': 'AbuseIPDB', 'URLSCAN_API_KEY': t.ui_key_urlscan } %}
+{% set key_links = {
+  'VT_API_KEY': 'https://www.virustotal.com/gui/my-apikey',
+  'GSB_API_KEY': 'https://developers.google.com/safe-browsing/v4/get-started',
+  'URLHAUS_AUTH_KEY': 'https://auth.abuse.ch/',
+  'GEMINI_API_KEY': 'https://aistudio.google.com/app/apikey',
+  'DEEPSEEK_API_KEY': 'https://platform.deepseek.com/api_keys',
+  'HYBRID_ANALYSIS_API_KEY': 'https://www.hybrid-analysis.com/my-account?tab=%23api-key-tab',
+  'OTX_API_KEY': 'https://otx.alienvault.com/api',
+  'ABUSEIPDB_API_KEY': 'https://www.abuseipdb.com/account/api',
+  'URLSCAN_API_KEY': 'https://urlscan.io/user/signup' } %}
+
+<div class="flex flex-col gap-sm">
+  <h1 class="font-display text-display-lg-mobile md:text-display-lg">{{ t.settings_title }}</h1>
+  <p class="max-w-3xl text-body-md text-on-surface-variant">{{ t.settings_subtitle }}</p>
+</div>
+
+{% if saved %}
+<div class="card flex items-center gap-sm !border-success text-success" role="status">{{ m.icon('circle-check') }}<span class="font-label text-label-lg">{{ t.saved_msg }}</span></div>
+{% endif %}
+
+<div class="grid grid-cols-1 items-start gap-xl lg:grid-cols-12">
+  <form action="{{ url_for('settings_route') }}" method="post" class="flex flex-col gap-lg lg:col-span-8">
+    <input type="hidden" name="lang" value="{{ lang }}">
+    <div class="grid grid-cols-1 gap-lg md:grid-cols-2">
+      {% for name in key_names %}
+      <div class="card flex flex-col gap-md">
+        <div class="flex items-start justify-between gap-md">
+          <span class="font-title text-title-md">{{ key_labels[name] }}</span>
+          {% if status[name] == 'session' %}{{ m.badge('legit', t.status_session) }}
+          {% elif status[name] == 'env' %}{{ m.badge('suspicious', t.status_env) }}
+          {% else %}{{ m.badge('unknown', t.status_missing) }}{% endif %}
+        </div>
+        <input type="password" name="{{ name }}" placeholder="{{ name }}" autocomplete="off" dir="ltr" aria-label="{{ key_labels[name] }}">
+        <div class="flex items-center justify-between gap-md">
+          <a href="{{ key_links[name] }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-xs text-body-sm text-primary hover:underline">{{ m.icon('external-link') }}{{ t.ui_get_key }}</a>
+          {% if status[name] == 'session' %}
+          <label class="flex cursor-pointer items-center gap-sm text-body-sm text-on-surface-variant"><input type="checkbox" name="clear_{{ name }}" class="!w-auto">{{ t.clear_key }}</label>
+          {% endif %}
+        </div>
+      </div>
       {% endfor %}
     </div>
+    <button type="submit" class="btn btn-primary self-start">{{ m.icon('key-round') }}{{ t.save_btn }}</button>
+    <p class="flex items-start gap-sm text-body-sm text-on-surface-variant">{{ m.icon('lock') }}<span>{{ t.settings_security_note }}</span></p>
+  </form>
 
-    <h1>{{ t.settings_title }}</h1>
-    <p class="subtitle">{{ t.settings_subtitle }}</p>
-
-    {% if saved %}
-      <div class="panel" style="border-color:#2fb66a;">
-        <span style="color:#2fb66a; font-weight:600;">✓ {{ t.saved_msg }}</span>
-      </div>
-    {% endif %}
-
-    <form action="{{ url_for('settings_route') }}" method="post">
-      <input type="hidden" name="lang" value="{{ lang }}">
-
-      {% set key_labels = {'VT_API_KEY': t.key_vt, 'GSB_API_KEY': t.key_gsb, 'URLHAUS_AUTH_KEY': t.key_urlhaus, 'GEMINI_API_KEY': t.key_gemini, 'DEEPSEEK_API_KEY': t.key_deepseek} %}
-
-      {% for name in key_names %}
-      <div class="panel">
-        <div class="kv-row" style="border:none; padding-bottom:10px;">
-          <span class="section-title" style="margin:0;">{{ key_labels[name] }}</span>
-          <span class="skipped">
-            {% if status[name] == 'session' %}🟢 {{ t.status_session }}
-            {% elif status[name] == 'env' %}🟡 {{ t.status_env }}
-            {% else %}⚪ {{ t.status_missing }}{% endif %}
-          </span>
-        </div>
-        <input type="password" name="{{ name }}" placeholder="{{ name }}" autocomplete="off">
-        {% if status[name] == 'session' %}
-          <label style="display:flex; align-items:center; gap:8px; margin-top:10px; cursor:pointer;">
-            <input type="checkbox" name="clear_{{ name }}" style="width:auto;">
-            <span style="font-size:0.85rem; color:var(--muted);">{{ t.clear_key }}</span>
-          </label>
-        {% endif %}
-      </div>
-      {% endfor %}
-
-      <button type="submit" class="submit">{{ t.save_btn }}</button>
-    </form>
-
-    <p class="skipped" style="margin-top:18px; line-height:1.6;">🔒 {{ t.settings_security_note }}</p>
-
-    <a class="back-link" href="{{ url_for('index', lang=lang) }}">{{ t.back_home }}</a>
-  </div>
-</body>
-</html>
+  <aside class="flex flex-col gap-xl lg:col-span-4">
+    <section class="card flex flex-col gap-md">
+      <h2 class="font-headline text-headline-md">{{ t.ui_sources_title }}</h2>
+      <p class="text-body-sm text-on-surface-variant">{{ t.ui_sources_ready.format(ready=sources.ready, total=sources.total) }}</p>
+      <ul class="flex flex-col divide-y divide-outline-variant">
+        {% for p in sources.rows %}
+        <li class="flex items-center justify-between gap-md py-sm">
+          <span class="text-body-md">{{ p.label }}</span>
+          {% if p.state == 'ready' %}{{ m.badge('legit', t.ui_src_ready) }}
+          {% elif p.state == 'needs_key' %}{{ m.badge('suspicious', t.ui_src_needs_key) }}
+          {% elif p.state == 'optin' %}{{ m.badge('info', t.ui_src_optin) }}
+          {% else %}{{ m.badge('unknown', t.ui_src_offline) }}{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    <section class="card flex flex-col gap-sm">
+      <h2 class="flex items-center gap-sm font-headline text-headline-md">{{ m.icon('info') }}{{ t.ui_policy_title }}</h2>
+      <p class="text-body-sm text-on-surface-variant">{{ t.ui_policy_text }}</p>
+      <code class="rounded bg-surface-container px-sm py-xs font-mono text-mono-sm" dir="ltr">LEGIT_LAB_OFFLINE=1</code>
+      <code class="rounded bg-surface-container px-sm py-xs font-mono text-mono-sm" dir="ltr">LEGIT_LAB_NONCOMMERCIAL=1</code>
+    </section>
+  </aside>
+</div>
+{% endblock %}

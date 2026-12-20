@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+{% block title %}{{ t.ui_pe_report_title }}{% endblock %}
+{% block content %}
+{% set models = analysis.models %}
+{% set rf = models.random_forest %}
+{% set rf_pct = (rf.score * 100) if (rf.status == 'ready' and rf.score is not none) else none %}
+{% set rf_verdict = 'unknown' if rf_pct is none else ('malicious' if rf_pct >= 75 else ('suspicious' if rf_pct >= 40 else 'legit')) %}
+{% set v = analysis.final_verdict %}
+
+<section aria-label="{{ t.ui_pe_report_title }}" class="card">
+  <div class="grid grid-cols-1 items-center gap-xl lg:grid-cols-12">
+    <div class="flex items-center gap-lg border-b border-outline-variant pb-lg lg:col-span-3 lg:border-b-0 lg:border-e lg:pb-0 lg:pe-lg">
+      {{ m.gauge(rf_pct, rf_verdict, '%') }}
+      <div class="flex flex-col gap-xs">
+        <p class="font-title text-title-md">Random Forest</p>
+        <p class="text-body-sm text-on-surface-variant">{{ t.ui_rf_caption }}</p>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-md lg:col-span-6">
+      <div class="flex flex-wrap items-center gap-sm">
+        <h1 class="break-all font-headline text-headline-lg" dir="auto">{{ analysis.filename }}</h1>
+        {{ m.badge('info', 'PE') }}
+        <span class="flex items-center gap-xs">{{ t.ui_reputation }}: {{ m.verdict_badge(v) }}</span>
+      </div>
+      {{ m.hashbox('SHA-256', analysis.sha256) }}
+      <div class="grid grid-cols-2 gap-md sm:grid-cols-4">
+        {{ m.kv(t.ui_size, analysis.size_bytes|filesizeformat(true)) }}
+        {{ m.kv(t.ui_imports, analysis.import_count) }}
+        {{ m.kv(t.ui_sections, analysis.features.NumberOfSections) }}
+        {{ m.kv(t.ui_schema, analysis.feature_schema_version, true) }}
+      </div>
+    </div>
+
+    <div class="flex flex-col justify-end gap-sm sm:flex-row lg:col-span-3 lg:flex-col">
+      <a href="{{ url_for('index', lang=lang) }}" class="btn btn-primary">{{ m.icon('arrow-left', 'rtl:rotate-180') }}{{ t.back }}</a>
+      <button type="button" class="btn btn-secondary" data-export="report-json" data-filename="legit-lab-pe-report.json">{{ m.icon('download') }}{{ t.ui_export_json }}</button>
+    </div>
+  </div>
+</section>
+
+<div class="grid grid-cols-1 items-start gap-xl lg:grid-cols-12">
+  <section class="card lg:col-span-8">
+    {{ m.tabs([('models', t.ui_tab_models), ('features', t.ui_tab_features), ('reputation', t.ui_tab_reputation), ('limits', t.ui_tab_limits)]) }}
+
+    <div role="tabpanel" id="panel-models" aria-labelledby="tab-models" tabindex="0" class="flex flex-col gap-lg pt-xl">
+      <h2 class="font-headline text-headline-md">{{ t.ui_models_title }}</h2>
+      <div class="w-full overflow-x-auto rounded-md border border-outline-variant">
+        <table class="w-full border-collapse">
+          <thead class="border-b border-outline-variant bg-surface-container">
+            <tr><th scope="col" class="th">{{ t.ui_model }}</th><th scope="col" class="th">{{ t.ui_status }}</th><th scope="col" class="th">{{ t.ui_result }}</th></tr>
+          </thead>
+          <tbody class="divide-y divide-outline-variant bg-surface-container-low">
+          {% for key, label in [('decision_tree', 'Decision Tree'), ('random_forest', 'Random Forest'), ('kmeans', 'K-Means'), ('hmm', 'HMM')] %}
+            {% set mod = models[key] %}
+            <tr>
+              <td class="td font-title text-title-md">{{ label }}</td>
+              <td class="td">
+                {% if mod.status == 'ready' %}{{ m.badge('legit', t.ui_model_ready) }}
+                {% elif mod.status == 'not_trained' %}{{ m.badge('info', t.ui_model_not_trained) }}
+                {% elif mod.status == 'unavailable' %}{{ m.badge('unknown', t.ui_model_unavailable) }}
+                {% else %}{{ m.badge('suspicious', t.ui_status_error) }}{% endif %}
+              </td>
+              <td class="td text-body-sm">
+                {% if mod.status == 'ready' and key == 'kmeans' %}
+                  <span class="font-mono text-mono-md">{{ t.ui_cluster }} {{ mod.prediction }}</span>
+                  <span class="mt-xs block text-on-surface-variant">{{ t.ui_kmeans_warning }}</span>
+                {% elif mod.status == 'ready' %}
+                  {{ m.verdict_badge('malicious' if mod.prediction == 0 else 'legit') }}
+                  {% if mod.score is not none %}<span class="ms-sm font-mono text-mono-md tabular-nums">{{ (mod.score * 100)|round(1) }} %</span>{% endif %}
+                {% else %}
+                  <span class="text-on-surface-variant">{{ t.ui_model_msg[mod.status] if mod.status in t.ui_model_msg else '' }}</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="text-body-sm text-on-surface-variant">{{ analysis.notice }}</p>
+    </div>
+
+    <div role="tabpanel" id="panel-features" aria-labelledby="tab-features" tabindex="0" hidden class="flex flex-col gap-lg pt-xl">
+      <h2 class="font-headline text-headline-md">{{ t.ui_features_title }}</h2>
+      <div class="grid grid-cols-1 gap-md rounded-md border border-outline-variant bg-surface-container p-lg sm:grid-cols-2">
+        {% for name, value in analysis.features.items() %}
+          {{ m.kv(name, value, true) }}
+        {% endfor %}
+      </div>
+      <p class="text-body-sm text-on-surface-variant">{{ t.ui_features_note }}</p>
+    </div>
+
+    <div role="tabpanel" id="panel-reputation" aria-labelledby="tab-reputation" tabindex="0" hidden class="flex flex-col gap-lg pt-xl">
+      <h2 class="font-headline text-headline-md">{{ t.ui_hash_reputation }}</h2>
+      {{ m.intel_table(rows, 'intel-table') }}
+      <p class="text-body-sm text-on-surface-variant">{{ t.ui_hash_privacy }}</p>
+    </div>
+
+    <div role="tabpanel" id="panel-limits" aria-labelledby="tab-limits" tabindex="0" hidden class="flex flex-col gap-lg pt-xl">
+      <h2 class="font-headline text-headline-md">{{ t.ui_limits_title }}</h2>
+      <ul class="flex list-disc flex-col gap-md ps-xl text-body-md">
+        {% for line in t.ui_pe_limits %}<li>{{ line }}</li>{% endfor %}
+      </ul>
+    </div>
+  </section>
+
+  <aside class="flex flex-col gap-xl lg:col-span-4">
+    <section class="card flex flex-col gap-lg">
+      <h2 class="font-headline text-headline-md">{{ t.ui_coverage }}</h2>
+      <div class="grid grid-cols-3 gap-md text-center">
+        <div class="flex flex-col"><span class="font-headline text-headline-lg tabular-nums">{{ cov.queried }}</span><span class="text-body-sm text-on-surface-variant">{{ t.ui_cov_queried }}</span></div>
+        <div class="flex flex-col"><span class="font-headline text-headline-lg tabular-nums {{ 'text-error' if cov.flagged else '' }}">{{ cov.flagged }}</span><span class="text-body-sm text-on-surface-variant">{{ t.ui_cov_flagged }}</span></div>
+        <div class="flex flex-col"><span class="font-headline text-headline-lg tabular-nums text-on-surface-variant">{{ cov.unavailable }}</span><span class="text-body-sm text-on-surface-variant">{{ t.ui_cov_unavailable }}</span></div>
+      </div>
+      {% if cov.unavailable %}<a href="{{ url_for('settings_route', lang=lang) }}" class="inline-flex items-center gap-xs text-body-sm text-primary hover:underline">{{ m.icon('key-round') }}{{ t.ui_cov_configure }}</a>{% endif %}
+    </section>
+    <section class="card flex flex-col gap-sm">
+      <h2 class="flex items-center gap-sm font-headline text-headline-md">{{ m.icon('lock') }}{{ t.ui_static_only_title }}</h2>
+      <p class="text-body-sm text-on-surface-variant">{{ t.ui_pe_note }}</p>
+    </section>
+  </aside>
+</div>
+<script type="application/json" id="report-json">{{ analysis | tojson }}</script>
+{% endblock %}

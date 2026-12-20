@@ -33,3 +33,7 @@ docker/pe-artifacts/**/*.csv
 
 **/__pycache__/
 **/*.py[cod]
+
+# Front-end build tooling (the compiled CSS, fonts and icons live in app/static)
+frontend/
+**/node_modules/
