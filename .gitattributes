@@ -1,0 +1,8 @@
+# Shell scripts and the Dockerfile must keep Unix line endings, or the container fails
+# to start on Windows checkouts ("exec /app/entrypoint.sh: no such file or directory").
+*.sh text eol=lf
+entrypoint.sh text eol=lf
+Dockerfile text eol=lf
+# Compiled front-end assets are generated; never merge or re-wrap them.
+app/static/css/app.css -diff linguist-generated
+*.woff2 binary
