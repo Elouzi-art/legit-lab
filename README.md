@@ -1,7 +1,7 @@
 # Legit-Lab — URL, PDF & Windows PE Security Triage
 
 <p align="center">
-<img src="legit-lab-banner-krimson.png" alt="Legit-Lab — Security Analyzer" width="100%">
+<img src="assets/legit-lab-banner-krimson.png" alt="Legit-Lab — Security Analyzer" width="100%">
 </p>
 
 <p align="center">
