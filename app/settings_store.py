@@ -16,7 +16,8 @@ import os
 import secrets
 from flask import session
 
-KEY_NAMES = ["VT_API_KEY", "GSB_API_KEY", "URLHAUS_AUTH_KEY", "GEMINI_API_KEY", "DEEPSEEK_API_KEY"]
+KEY_NAMES = ["VT_API_KEY", "GSB_API_KEY", "URLHAUS_AUTH_KEY", "GEMINI_API_KEY", "DEEPSEEK_API_KEY",
+             "HYBRID_ANALYSIS_API_KEY", "OTX_API_KEY", "ABUSEIPDB_API_KEY", "URLSCAN_API_KEY"]
 
 # token -> {key_name: value}
 _STORE: dict[str, dict[str, str]] = {}

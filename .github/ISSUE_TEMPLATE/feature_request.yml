@@ -1,0 +1,63 @@
+name: Feature request
+description: Suggest an improvement or a new capability.
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For major changes, describe the problem and proposed scope before implementation. Do not include secrets, confidential data, or malware samples.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or need
+      description: What limitation or user need would this feature address?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior you would like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Describe any alternative approaches or workarounds.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - URL analysis
+        - PDF analysis
+        - PE / malware analysis
+        - Machine learning
+        - Threat intelligence
+        - API
+        - Web interface
+        - Docker / deployment
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List measurable conditions that would make this feature complete.
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission checks
+      options:
+        - label: I searched existing issues and the product backlog.
+          required: true
+        - label: This request does not disclose secrets or confidential information.
+          required: true

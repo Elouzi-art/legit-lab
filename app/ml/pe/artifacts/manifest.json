@@ -1,0 +1,12 @@
+{
+  "manifest_version": 1,
+  "bundle_version": "0.0.0",
+  "feature_schema_version": "pe-chapter04-v1",
+  "python_version": "3.12",
+  "models": {
+    "decision_tree": {"status": "not_trained", "reason": "No reviewed Decision Tree artifact has been released."},
+    "random_forest": {"status": "not_trained", "reason": "No reviewed Random Forest artifact has been released."},
+    "kmeans": {"status": "not_trained", "reason": "No reviewed K-Means artifact has been released."},
+    "hmm": {"status": "unavailable", "reason": "A suitable labelled sequential dataset and validated HMM do not exist yet."}
+  }
+}

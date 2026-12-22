@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Self-hosted fonts (latin subset): the app never contacts a font CDN. */
+@font-face { font-family: 'Red Hat Display'; font-weight: 600; font-display: swap; src: url('../fonts/red-hat-display-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Red Hat Display'; font-weight: 700; font-display: swap; src: url('../fonts/red-hat-display-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Commissioner'; font-weight: 400; font-display: swap; src: url('../fonts/commissioner-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Commissioner'; font-weight: 600; font-display: swap; src: url('../fonts/commissioner-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Source Code Pro'; font-weight: 400; font-display: swap; src: url('../fonts/source-code-pro-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Source Code Pro'; font-weight: 500; font-display: swap; src: url('../fonts/source-code-pro-latin-500-normal.woff2') format('woff2'); }
+
+/*__THEME_VARS__*/
+
+@layer base {
+  html { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  body { @apply bg-surface text-on-surface font-body antialiased; }
+  [hidden] { display: none !important; }
+  :focus-visible { @apply outline outline-2 outline-offset-2 outline-primary; }
+  input[type='text'], input[type='password'], input[type='search'], input[type='url'] {
+    @apply w-full bg-surface-container text-on-surface placeholder:text-on-surface-variant rounded border border-outline-variant px-md py-sm text-body-md;
+  }
+  input[type='file'] {
+    @apply w-full text-body-sm text-on-surface-variant file:me-md file:cursor-pointer file:rounded file:border file:border-outline-variant file:bg-surface-container-high file:px-lg file:py-sm file:font-label file:text-label-lg file:text-on-surface;
+  }
+  .icon { width: 1.25em; height: 1.25em; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+}
+
+@layer components {
+  .card { @apply rounded-md border border-outline-variant bg-surface-container-low p-xl; }
+  .btn { @apply inline-flex items-center justify-center gap-sm whitespace-nowrap rounded border border-outline-variant px-lg py-sm font-label text-label-lg transition-colors duration-state-change; }
+  .btn-primary { @apply bg-primary-container text-on-primary-container hover:bg-secondary-container; }
+  .btn-secondary { @apply bg-surface-container-high text-on-surface hover:bg-surface-container-highest; }
+  .badge { @apply inline-flex items-center gap-xs rounded-sm px-sm py-xs font-label text-label-sm; }
+  .th { @apply px-lg py-md text-start font-label text-label-sm uppercase text-on-surface-variant; }
+  .td { @apply px-lg py-md align-top text-body-md text-on-surface; }
+}

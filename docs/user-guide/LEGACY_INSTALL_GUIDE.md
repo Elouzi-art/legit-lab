@@ -1,3 +1,5 @@
+<!-- Historical guide retained for reference. For current installation and usage, follow the root README.md. -->
+
 # Guide complet — Installation et utilisation du Lab de Triage de Légitimité
 
 Ce guide s'adresse à quelqu'un qui n'a **jamais utilisé Docker**. Suis les

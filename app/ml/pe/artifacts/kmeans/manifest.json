@@ -1,0 +1,8 @@
+{
+  "manifest_version": 1,
+  "model_name": "kmeans",
+  "status": "not_trained",
+  "feature_schema_version": "pe-chapter04-v1",
+  "artifact": null,
+  "reason": "No reviewed K-Means model has been trained and released."
+}

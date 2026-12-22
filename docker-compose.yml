@@ -1,0 +1,26 @@
+services:
+  legit-lab:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: legit-lab:development
+    container_name: legit-lab
+    ports:
+      - "5000:5000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      FLASK_ENV: production
+    # Optional: mount a verified PE bundle read-only and uncomment:
+    # volumes:
+    #   - ./docker/pe-artifacts:/models/pe:ro
+    # environment:
+    #   LEGIT_LAB_PE_BUNDLE_DIR: /models/pe
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m,uid=10001,gid=10001
+      - /app/uploads:rw,noexec,nosuid,size=64m,uid=10001,gid=10001
+    security_opt:
+      - no-new-privileges:true

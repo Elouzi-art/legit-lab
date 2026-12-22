@@ -1,0 +1,6 @@
+{
+  "status": "not_evaluated",
+  "evaluation_protocol": null,
+  "metrics": null,
+  "note": "Do not populate this file with estimates. Record metrics only after a reproducible held-out evaluation."
+}
