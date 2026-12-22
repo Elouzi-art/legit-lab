@@ -164,5 +164,12 @@ TRANSLATIONS = {
 }
 
 
+try:  # flat layout (python app.py / gunicorn from /app) or package layout (tests)
+    from ui_strings import UI_STRINGS
+except ImportError:  # pragma: no cover
+    from .ui_strings import UI_STRINGS
+
+
 def t(lang: str) -> dict:
-    return TRANSLATIONS.get(lang, TRANSLATIONS["fr"])
+    lang = lang if lang in TRANSLATIONS else "fr"
+    return {**TRANSLATIONS[lang], **UI_STRINGS[lang]}

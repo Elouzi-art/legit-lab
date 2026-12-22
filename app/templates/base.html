@@ -1,0 +1,51 @@
+{% import '_macros.html' as m with context %}
+<!DOCTYPE html>
+<html lang="{{ lang }}" dir="{{ t.dir }}" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ t.title }}{% endblock %} — Legit-Lab</title>
+  <script>
+    /* Theme before first paint (dark by default). Self-contained: no external request. */
+    try { if (localStorage.getItem('ll-theme') === 'light') document.documentElement.classList.remove('dark'); } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="min-h-screen">
+  <header class="sticky top-0 z-30 border-b border-outline-variant bg-surface-container-lowest">
+    <div class="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-lg px-xl py-md">
+      <div class="flex items-center gap-2xl">
+        <a href="{{ url_for('index', lang=lang) }}" class="flex items-center gap-sm rounded text-on-surface">
+          <span class="flex h-2xl w-2xl items-center justify-center rounded bg-primary-container text-on-primary-container">{{ m.icon('shield-check', '!h-5 !w-5') }}</span>
+          <span class="font-headline text-headline-md">Legit-Lab</span>
+        </a>
+        <nav aria-label="{{ t.ui_nav }}" class="hidden items-center gap-xl md:flex">
+          <a href="{{ url_for('index', lang=lang) }}" {% if nav == 'analyze' %}aria-current="page"{% endif %}
+             class="border-b-2 py-xs font-label text-label-lg {{ 'border-primary text-primary' if nav == 'analyze' else 'border-transparent text-on-surface-variant hover:text-on-surface' }}">{{ t.ui_nav_analyze }}</a>
+          <a href="{{ url_for('settings_route', lang=lang) }}" {% if nav == 'settings' %}aria-current="page"{% endif %}
+             class="border-b-2 py-xs font-label text-label-lg {{ 'border-primary text-primary' if nav == 'settings' else 'border-transparent text-on-surface-variant hover:text-on-surface' }}">{{ t.ui_nav_settings }}</a>
+        </nav>
+      </div>
+      <div class="flex items-center gap-md">
+        {% if switch_endpoint %}
+        <div class="flex items-center gap-xs rounded border border-outline-variant p-xs" aria-label="{{ t.language_label }}">
+          {% for l in langs %}
+          <a href="{{ url_for(switch_endpoint, lang=l) }}" hreflang="{{ l }}" {% if l == lang %}aria-current="true"{% endif %}
+             class="rounded-sm px-sm py-xs font-label text-label-sm {{ 'bg-primary-container text-on-primary-container' if l == lang else 'text-on-surface-variant hover:text-on-surface' }}">{{ {'fr': 'FR', 'en': 'EN', 'ar': 'عربي'}[l] }}</a>
+          {% endfor %}
+        </div>
+        {% endif %}
+        <button type="button" id="theme-toggle" class="btn btn-secondary !px-md" aria-label="{{ t.ui_theme }}">
+          <span class="hidden dark:inline">{{ m.icon('sun') }}</span><span class="dark:hidden">{{ m.icon('moon') }}</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto flex w-full max-w-[1440px] flex-col gap-xl px-xl py-xl">
+    {% block content %}{% endblock %}
+    <p class="text-center text-body-sm text-on-surface-variant">{{ t.disclaimer }}</p>
+  </main>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "legit-lab-frontend",
+  "private": true,
+  "description": "Build-time only: compiles the Tailwind CSS, fonts and icon sprite into app/static. Not part of the Docker image.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/commissioner": "5.3.1",
+    "@fontsource/red-hat-display": "5.3.1",
+    "@fontsource/source-code-pro": "5.3.2",
+    "lucide-static": "1.94.0",
+    "tailwindcss": "3.4.17"
+  }
+}

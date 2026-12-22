@@ -9,7 +9,7 @@ import os
 import time
 import requests
 
-TIMEOUT = 45  # LLM calls can be slower than threat-intel API calls
+TIMEOUT = int(os.environ.get("LLM_TIMEOUT", "20"))  # seconds per LLM attempt (was 45)
 MAX_RETRIES = 2  # total attempts on transient errors (503/429/timeout)
 RETRY_DELAY = 2  # seconds between retries
 

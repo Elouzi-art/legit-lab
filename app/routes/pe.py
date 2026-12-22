@@ -5,7 +5,7 @@ import os
 import tempfile
 from pathlib import Path
 
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, jsonify, render_template, request
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.utils import secure_filename
 
@@ -20,6 +20,11 @@ else:
     from ml.pe.feature_extractor import MAX_PE_FILE_SIZE_BYTES, PEExtractionError
 
 pe_bp = Blueprint("pe", __name__)
+# Flat modules living next to app.py (the same layout in "python app.py", gunicorn and tests).
+import intel
+import report_helpers
+from i18n import TRANSLATIONS, t
+
 _ALLOWED_EXTENSIONS = {".exe", ".dll"}
 _service = None
 
@@ -44,16 +49,23 @@ def handle_pe_upload_too_large(_error):
     return jsonify({"error": "Upload exceeds configured size limit"}), 413
 
 
-@pe_bp.post("/analyze/pe")
-def analyze_pe():
-    upload = request.files.get("pe_file")
+def _analyze_upload():
+    """Validate the upload and analyze it statically (the file is never executed).
+
+    Returns (analysis, None) on success or (None, (message, http_status)) on failure.
+    Shared by the JSON API route and the HTML report route so both enforce the same checks.
+    """
+    try:
+        upload = request.files.get("pe_file")
+    except RequestEntityTooLarge:
+        return None, ("Upload exceeds configured size limit", 413)
     if upload is None or not upload.filename:
-        return jsonify({"error": "Missing pe_file upload"}), 400
+        return None, ("Missing pe_file upload", 400)
 
     original_name = secure_filename(upload.filename) or "uploaded-binary"
     suffix = Path(original_name).suffix.lower()
     if suffix not in _ALLOWED_EXTENSIONS:
-        return jsonify({"error": "Only .exe and .dll files are accepted"}), 415
+        return None, ("Only .exe and .dll files are accepted", 415)
 
     configured_limit = current_app.config.get("MAX_CONTENT_LENGTH")
     limit = min(
@@ -71,27 +83,60 @@ def analyze_pe():
                     break
                 total += len(chunk)
                 if total > limit:
-                    return jsonify({"error": "Upload exceeds configured size limit"}), 413
+                    return None, ("Upload exceeds configured size limit", 413)
                 tmp.write(chunk)
 
         with open(temp_path, "rb") as stream:
             if stream.read(2) != b"MZ":
-                return jsonify({"error": "Invalid DOS signature"}), 400
+                return None, ("Invalid DOS signature", 400)
 
         analysis = _get_service().analyze(temp_path)
         # Do not expose the server-side temporary filename in the report.
         analysis["filename"] = original_name
-        return jsonify(analysis), 200
+        return analysis, None
     except PEExtractionError as exc:
-        return jsonify({"error": str(exc)}), 400
+        return None, (str(exc), 400)
     except RequestEntityTooLarge:
-        return jsonify({"error": "Upload exceeds configured size limit"}), 413
+        return None, ("Upload exceeds configured size limit", 413)
     except Exception:
         current_app.logger.exception("PE analysis failed")
-        return jsonify({"error": "PE analysis failed safely"}), 500
+        return None, ("PE analysis failed safely", 500)
     finally:
         if temp_path:
             try:
                 os.unlink(temp_path)
             except OSError:
                 current_app.logger.warning("Could not remove temporary PE upload")
+
+
+@pe_bp.post("/analyze/pe")
+def analyze_pe():
+    analysis, error = _analyze_upload()
+    if error:
+        message, status = error
+        return jsonify({"error": message}), status
+    return jsonify(analysis), 200
+
+
+@pe_bp.post("/analyze/pe/report")
+def analyze_pe_report():
+    """HTML report: static analysis + ML models + hash reputation (only the SHA-256 leaves the server)."""
+    try:
+        lang = request.form.get("lang", "fr")
+    except RequestEntityTooLarge:
+        lang = "fr"
+    lang = lang if lang in TRANSLATIONS else "fr"
+    analysis, error = _analyze_upload()
+    if error:
+        message, status = error
+        return render_template("error.html", t=t(lang), lang=lang, message=message, nav="analyze"), status
+    try:
+        rows = intel.run_lookups(intel.indicators_for_hash(analysis.get("sha256", "")),
+                                 report_helpers.collect_keys())
+    except Exception:  # a broken reputation source must never hide the static analysis
+        current_app.logger.exception("Threat-intel lookup failed")
+        rows = []
+    analysis["intel"] = rows
+    analysis["final_verdict"] = intel.overall(rows)
+    return render_template("pe_report.html", t=t(lang), lang=lang, analysis=analysis, rows=rows,
+                           cov=intel.counts(rows), nav="analyze")

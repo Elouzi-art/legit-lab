@@ -1,134 +1,140 @@
-<!DOCTYPE html>
-<html lang="{{ lang }}" dir="{{ t.dir }}">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ t.report_title }}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-  <div class="wrap">
-    <h1>{{ t.report_title }}</h1>
-    <p class="subtitle">
-      {% if kind == 'pdf' %}{{ analysis.filename }}{% else %}{{ analysis.url }}{% endif %}
-    </p>
+{% extends 'base.html' %}
+{% block title %}{{ t.report_title }}{% endblock %}
+{% block content %}
+{% set v = analysis.final_verdict %}
+{% set title_text = analysis.filename if kind == 'pdf' else analysis.url %}
 
-    <div class="panel" style="text-align:center;">
-      <div class="skipped" style="margin-bottom:8px;">{{ t.verdict }}</div>
-      <span class="verdict-badge verdict-{{ analysis.final_verdict }}">
-        {{ t[analysis.final_verdict] if analysis.final_verdict in ['legit','suspicious','malicious'] else t.unknown }}
-      </span>
+<section aria-label="{{ t.report_title }}" class="card">
+  <div class="grid grid-cols-1 items-center gap-xl lg:grid-cols-12">
+    <div class="flex items-center gap-lg border-b border-outline-variant pb-lg lg:col-span-3 lg:border-b-0 lg:border-e lg:pb-0 lg:pe-lg">
+      {{ m.gauge(analysis.static.risk_score, v, '/100') }}
+      <div class="flex flex-col gap-xs">
+        {{ m.verdict_badge(v) }}
+        <p class="font-title text-title-md">{{ t.verdict }}</p>
+        <p class="text-body-sm text-on-surface-variant">{{ t.ui_risk_score }}</p>
+      </div>
     </div>
 
-    <div class="panel">
-      <div class="section-title">{{ t.ai_summary }}</div>
-      <div class="ai-box">
-        <strong>
+    <div class="flex flex-col gap-md lg:col-span-6">
+      <div class="flex flex-wrap items-center gap-sm">
+        <h1 class="break-all font-headline text-headline-lg" dir="auto">{{ title_text }}</h1>
+        {{ m.badge('info', 'PDF' if kind == 'pdf' else 'URL') }}
+      </div>
+      {% if kind == 'pdf' and analysis.sha256 %}{{ m.hashbox('SHA-256', analysis.sha256) }}{% endif %}
+      <div class="grid grid-cols-2 gap-md sm:grid-cols-4">
+        {% if kind == 'pdf' %}
+          {{ m.kv(t.ui_objects, analysis.static.object_count) }}
+          {{ m.kv(t.ui_encrypted, t.ui_yes if analysis.static.is_encrypted else t.ui_no) }}
+        {% else %}
+          {% if analysis.indicators.domain %}{{ m.kv(t.ui_domain, analysis.indicators.domain, true) }}{% endif %}
+          {% if analysis.indicators.ip %}{{ m.kv('IP', analysis.indicators.ip, true) }}{% endif %}
+        {% endif %}
+        {{ m.kv(t.ui_indicators_count, analysis.static.indicators|length) }}
+      </div>
+    </div>
+
+    <div class="flex flex-col justify-end gap-sm sm:flex-row lg:col-span-3 lg:flex-col">
+      <a href="{{ url_for('index', lang=lang) }}" class="btn btn-primary">{{ m.icon('arrow-left', 'rtl:rotate-180') }}{{ t.back }}</a>
+      <button type="button" class="btn btn-secondary" data-export="report-json" data-filename="legit-lab-{{ kind }}-report.json">{{ m.icon('download') }}{{ t.ui_export_json }}</button>
+    </div>
+  </div>
+</section>
+
+<div class="grid grid-cols-1 items-start gap-xl lg:grid-cols-12">
+  <section class="card lg:col-span-8">
+    {% set tab_list = [('summary', t.ui_tab_summary), ('static', t.static_section), ('reputation', t.api_section)] %}
+    {% if kind == 'url' %}{% set tab_list = tab_list + [('ml', t.ml_section)] %}{% endif %}
+    {{ m.tabs(tab_list) }}
+
+    <div role="tabpanel" id="panel-summary" aria-labelledby="tab-summary" tabindex="0" class="flex flex-col gap-lg pt-xl">
+      <h2 class="font-headline text-headline-md">{{ t.ai_summary }}</h2>
+      <div class="rounded-md border border-outline-variant bg-surface-container p-lg">
+        <p class="mb-sm font-label text-label-lg text-primary">
           {% if summary.source == 'gemini' %}{{ t.according_to_gemini }}
           {% elif summary.source == 'deepseek' %}{{ t.according_to_deepseek }}
           {% else %}{{ t.automatic_summary }}{% endif %}
-        </strong>
-        {{ summary.text }}
-        <div class="ai-source">
-          {% if summary.source == 'gemini' %}Gemini API
-          {% elif summary.source == 'deepseek' %}DeepSeek API
-          {% else %}{{ t.no_api_key }} (LLM) {% endif %}
-        </div>
+        </p>
+        <p class="whitespace-pre-line text-body-md" dir="auto">{{ summary.text }}</p>
+        <p class="mt-md text-body-sm text-on-surface-variant">
+          {% if summary.source == 'gemini' %}Gemini API{% elif summary.source == 'deepseek' %}DeepSeek API{% else %}{{ t.no_api_key }} (LLM){% endif %}
+        </p>
       </div>
+      {% for key, text in module_conclusions.items() if text %}
+      <div class="flex flex-col gap-xs border-s-2 border-outline-variant ps-md">
+        <span class="font-label text-label-sm uppercase text-on-surface-variant">{{ key|replace('_', ' ') }}</span>
+        <span class="text-body-md" dir="auto">{{ text }}</span>
+      </div>
+      {% endfor %}
     </div>
 
-    <div class="panel">
-      <div class="section-title">{{ t.static_section }}</div>
-      {% if module_conclusions.static %}
-        <p style="color:var(--muted); font-size:0.9rem; margin-top:-4px;">{{ module_conclusions.static }}</p>
-      {% endif %}
+    <div role="tabpanel" id="panel-static" aria-labelledby="tab-static" tabindex="0" hidden class="flex flex-col gap-lg pt-xl">
+      <h2 class="font-headline text-headline-md">{{ t.static_section }}</h2>
       {% if analysis.static.indicators %}
+      <ul class="flex flex-col gap-md">
         {% for ind in analysis.static.indicators %}
-          <div class="indicator-row">
-            <span class="indicator-key">{{ ind.key }}</span>{{ ind.description }}
-          </div>
+        <li class="flex flex-col gap-xs border-b border-outline-variant pb-md last:border-b-0">
+          <span class="font-mono text-mono-md text-primary" dir="ltr">{{ ind.key }}</span>
+          <span class="text-body-md" dir="auto">{{ ind.description }}</span>
+        </li>
         {% endfor %}
+      </ul>
       {% else %}
-        <p class="skipped">{{ t.no_indicators }}</p>
-      {% endif %}
-      <div class="kv-row"><span class="kv-key">Risk score</span><span>{{ analysis.static.risk_score }}/100</span></div>
-      {% if kind == 'pdf' %}
-        <div class="kv-row"><span class="kv-key">Objects</span><span>{{ analysis.static.object_count }}</span></div>
-        <div class="kv-row"><span class="kv-key">Encrypted</span><span>{{ analysis.static.is_encrypted }}</span></div>
+      <p class="flex items-center gap-sm text-body-md text-on-surface-variant">{{ m.icon('circle-check') }}{{ t.no_indicators }}</p>
       {% endif %}
     </div>
 
-    <div class="panel">
-      <div class="section-title">{{ t.api_section }}</div>
-
-      <div class="kv-row"><span class="kv-key">VirusTotal</span>
-        <span>
-          {% if analysis.virustotal.status == 'skipped' %}{{ t.no_api_key }}
-          {% elif analysis.virustotal.status == 'error' %}⚠ {{ analysis.virustotal.message }}
-          {% elif analysis.virustotal.found %}
-            {{ analysis.virustotal.stats.malicious }} malicious / {{ analysis.virustotal.stats.suspicious }} suspicious / {{ analysis.virustotal.stats.harmless }} harmless
-          {% else %}{{ t.unknown }}{% endif %}
-        </span>
-      </div>
-      {% if module_conclusions.virustotal %}
-        <p style="color:var(--muted); font-size:0.87rem; margin:-2px 0 4px;">{{ module_conclusions.virustotal }}</p>
+    <div role="tabpanel" id="panel-reputation" aria-labelledby="tab-reputation" tabindex="0" hidden class="flex flex-col gap-lg pt-xl">
+      <h2 class="font-headline text-headline-md">{{ t.api_section }}</h2>
+      {{ m.intel_table(rows, 'intel-table') }}
+      {% if analysis.virustotal and analysis.virustotal.permalink %}
+      <a href="{{ analysis.virustotal.permalink }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-xs text-body-sm text-primary hover:underline">{{ m.icon('external-link') }}{{ t.vt_full_report }}</a>
       {% endif %}
-      {% if analysis.virustotal.permalink %}
-        <a href="{{ analysis.virustotal.permalink }}" target="_blank" rel="noopener" style="display:inline-block; margin:0 0 10px; color:var(--accent); font-size:0.85rem; text-decoration:none;">{{ t.vt_full_report }}</a>
-      {% endif %}
-
-      {% if kind == 'url' %}
-      <div class="kv-row"><span class="kv-key">URLhaus</span>
-        <span>
-          {% if analysis.urlhaus.status == 'error' %}⚠ {{ analysis.urlhaus.message }}
-          {% elif analysis.urlhaus.found %}<span class="verdict-badge verdict-malicious" style="padding:4px 12px; font-size:0.8rem;">{{ t.malicious }} — {{ analysis.urlhaus.threat }}</span>
-          {% else %}<span class="verdict-badge verdict-notlisted" style="padding:4px 12px; font-size:0.8rem;">{{ t.not_listed }}</span>{% endif %}
-        </span>
-      </div>
-      {% if module_conclusions.urlhaus %}
-        <p style="color:var(--muted); font-size:0.87rem; margin:-2px 0 8px;">{{ module_conclusions.urlhaus }}</p>
-      {% endif %}
-      <div class="kv-row"><span class="kv-key">Google Safe Browsing</span>
-        <span>
-          {% if analysis.safe_browsing.status == 'skipped' %}{{ t.no_api_key }}
-          {% elif analysis.safe_browsing.status == 'error' %}⚠ {{ analysis.safe_browsing.message }}
-          {% elif analysis.safe_browsing.found %}<span class="verdict-badge verdict-malicious" style="padding:4px 12px; font-size:0.8rem;">{{ t.malicious }}</span>
-          {% else %}<span class="verdict-badge verdict-notlisted" style="padding:4px 12px; font-size:0.8rem;">{{ t.not_listed }}</span>{% endif %}
-        </span>
-      </div>
-      {% if module_conclusions.safe_browsing %}
-        <p style="color:var(--muted); font-size:0.87rem; margin:-2px 0 8px;">{{ module_conclusions.safe_browsing }}</p>
-      {% endif %}
-      {% endif %}
-
       {% if kind == 'pdf' and analysis.urlhaus_on_embedded_urls %}
+      <h3 class="font-title text-title-md">{{ t.ui_embedded_urls }}</h3>
+      <ul class="flex flex-col gap-sm">
         {% for url_item, res in analysis.urlhaus_on_embedded_urls %}
-          <div class="kv-row"><span class="kv-key">URL: {{ url_item }}</span>
-            <span>{% if res.found %}{{ t.malicious }}{% else %}{{ t.legit }}{% endif %}</span>
-          </div>
+        <li class="flex items-center justify-between gap-md rounded border border-outline-variant bg-surface-container px-md py-sm">
+          <code class="break-all font-mono text-mono-sm" dir="ltr">{{ url_item }}</code>
+          {% if res.found %}{{ m.badge('malicious', t.malicious) }}{% else %}{{ m.badge('info', t.not_listed) }}{% endif %}
+        </li>
         {% endfor %}
+      </ul>
       {% endif %}
     </div>
 
     {% if kind == 'url' %}
-    <div class="panel">
-      <div class="section-title">{{ t.ml_section }}</div>
-      {% if module_conclusions.ml %}
-        <p style="color:var(--muted); font-size:0.9rem; margin-top:-4px;">{{ module_conclusions.ml }}</p>
-      {% endif %}
+    <div role="tabpanel" id="panel-ml" aria-labelledby="tab-ml" tabindex="0" hidden class="flex flex-col gap-lg pt-xl">
+      <h2 class="font-headline text-headline-md">{{ t.ml_section }}</h2>
       {% if analysis.ml.status == 'untrained' %}
-        <p class="skipped">{{ t.model_untrained }}</p>
+        <p class="text-body-md text-on-surface-variant">{{ t.model_untrained }}</p>
       {% else %}
-        <div class="kv-row"><span class="kv-key">{{ t.phishing_prob }}</span><span>{{ (analysis.ml.phishing_probability * 100) | round(1) }}%</span></div>
-        <div class="kv-row"><span class="kv-key">{{ t.verdict }}</span>
-          <span class="verdict-badge verdict-{{ analysis.ml.verdict }}">{{ t[analysis.ml.verdict] }}</span>
+        <div class="grid grid-cols-2 gap-md rounded-md border border-outline-variant bg-surface-container p-lg">
+          {{ m.kv(t.phishing_prob, ((analysis.ml.phishing_probability * 100) | round(1)) ~ ' %') }}
+          <div class="flex flex-col"><span class="font-label text-label-sm text-on-surface-variant">{{ t.verdict }}</span>{{ m.verdict_badge(analysis.ml.verdict) }}</div>
         </div>
+        <p class="text-body-sm text-on-surface-variant">{{ t.ui_ml_url_note }}</p>
       {% endif %}
     </div>
     {% endif %}
+  </section>
 
-    <a class="back-link" href="{{ url_for('index', lang=lang) }}">&larr; {{ t.back }}</a>
-    <p class="disclaimer">{{ t.disclaimer }}</p>
-  </div>
-</body>
-</html>
+  <aside class="flex flex-col gap-xl lg:col-span-4">
+    <section class="card flex flex-col gap-lg">
+      <h2 class="font-headline text-headline-md">{{ t.ui_coverage }}</h2>
+      <div class="grid grid-cols-3 gap-md text-center">
+        <div class="flex flex-col"><span class="font-headline text-headline-lg tabular-nums">{{ cov.queried }}</span><span class="text-body-sm text-on-surface-variant">{{ t.ui_cov_queried }}</span></div>
+        <div class="flex flex-col"><span class="font-headline text-headline-lg tabular-nums {{ 'text-error' if cov.flagged else '' }}">{{ cov.flagged }}</span><span class="text-body-sm text-on-surface-variant">{{ t.ui_cov_flagged }}</span></div>
+        <div class="flex flex-col"><span class="font-headline text-headline-lg tabular-nums text-on-surface-variant">{{ cov.unavailable }}</span><span class="text-body-sm text-on-surface-variant">{{ t.ui_cov_unavailable }}</span></div>
+      </div>
+      {% if cov.unavailable %}
+      <a href="{{ url_for('settings_route', lang=lang) }}" class="inline-flex items-center gap-xs text-body-sm text-primary hover:underline">{{ m.icon('key-round') }}{{ t.ui_cov_configure }}</a>
+      {% endif %}
+    </section>
+    <section class="card flex flex-col gap-sm">
+      <h2 class="flex items-center gap-sm font-headline text-headline-md">{{ m.icon('info') }}{{ t.ui_reading_title }}</h2>
+      <p class="text-body-sm text-on-surface-variant">{{ t.ui_reading_text }}</p>
+    </section>
+  </aside>
+</div>
+<script type="application/json" id="report-json">{{ analysis | tojson }}</script>
+{% endblock %}

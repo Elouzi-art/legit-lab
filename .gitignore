@@ -44,3 +44,8 @@ training/pe/artifacts/
 
 #md
 run.md
+
+setup.md
+
+# Third-party reference dataset (never commit)
+references/Chapter04/datasets/

@@ -83,6 +83,22 @@ Run: `docker run -d --name legit-lab -p 5000:5000 --env-file .env legit-lab:spri
 7. `/analyze/pe` has no rate limiting (architecture doc requires it before public exposure).
 
 
+## UI and reputation sources (2026-12-19)
+
+| Area | Implemented | Tested | Validated | Released |
+|---|---|---|---|---|
+| KrimsonTrace-style UI (all pages, FR/EN/AR, RTL, dark/light, offline assets) | yes | yes (rendering, languages, no external resources, escaping) | served with gunicorn in the dev environment; **not yet reviewed visually in a browser** | no |
+| PE HTML report (`POST /analyze/pe/report`) | yes | yes | yes (real PE fixture, error cases, JSON API unchanged) | no |
+| Free reputation sources (12 providers, parallel, capped wait) | yes | yes, with **simulated** responses | **no live call tested** | no |
+| Docker image with the new UI | yes (assets live in `app/static`) | no | **not rebuilt yet** | no |
+
+- Tests: full suite 212 passed (new: `tests/test_intel.py`, `tests/test_ui.py`).
+- Privacy controls: `LEGIT_LAB_OFFLINE`, `LEGIT_LAB_NONCOMMERCIAL` (opt-in for OpenPhish / InternetDB), only hashes/URLs/domains/public IPs sent, provider links limited to http(s), provider data HTML-escaped.
+- Image weight added: about 150 KB (CSS 22 KB, fonts 90 KB, icons 7 KB); no Python dependency added.
+- Not carried over from the design mockup (no engine behind them): YARA rules, MITRE ATT&CK, "48/72 engines".
+
+Remaining: run `python scripts/check_intel_sources.py` from the target network and fix any source that errors; ThreatFox, OTX, AbuseIPDB, urlscan.io and RDAP parsing were written from API knowledge and not re-checked against current documentation; review the UI in a browser (desktop, mobile, Arabic RTL, light theme); rebuild and re-test the Docker image; no CSRF protection on forms and no rate limiting (keep the app on a trusted network).
+
 ## Documentation organization
 
 Documentation navigation has been consolidated without changing application or runtime files:
